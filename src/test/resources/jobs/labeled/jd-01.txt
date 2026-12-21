@@ -1,0 +1,19 @@
+Junior Java Developer - Makati City (Hybrid)
+
+About the role: Our fintech team is looking for a Junior Java Developer to help build and maintain backend services for our payments platform.
+
+Requirements:
+- At least 1 year of experience developing applications in Java
+- Hands-on experience with Spring Boot
+- Good understanding of REST API design
+- Working knowledge of SQL and relational databases
+- Familiar with Git
+- Writes unit tests
+- Bachelor's degree in Computer Science, Information Technology or a related field
+
+Nice to have:
+- Exposure to Docker
+- Experience with AWS
+
+Work setup: hybrid, 3 days in the office.
+Apply by January 31, 2027.

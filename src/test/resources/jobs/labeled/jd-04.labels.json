@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["responsive design", "REST API|REST APIs|consuming REST APIs|API integration|REST", "state management", "web accessibility|accessibility|WCAG"],
+  "requiredTechnologies": ["React", "TypeScript", "HTML|HTML5", "CSS|CSS3", "Redux"],
+  "preferredSkills": [],
+  "preferredTechnologies": ["Next.js", "Tailwind CSS|Tailwind", "Jest"],
+  "requiredQualifications": [],
+  "preferredQualifications": [],
+  "minimumYearsExperience": null,
+  "workArrangement": "NOT_STATED",
+  "deadline": null
+}

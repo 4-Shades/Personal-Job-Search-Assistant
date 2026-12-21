@@ -1,0 +1,15 @@
+.NET Developer - Ortigas Center (Hybrid: 2 days onsite)
+
+We maintain ERP integrations for manufacturing clients.
+
+You should have:
+- 3-5 years of experience in C# and .NET (Core / .NET 6 or later)
+- Experience with ASP.NET Core Web API
+- Strong SQL Server skills, including stored procedures
+- Experience with Entity Framework Core
+- Understanding of object-oriented programming and SOLID principles
+- Experience with Azure DevOps for source control and pipelines
+
+Plus if you have:
+- Azure cloud experience (App Service, Azure Functions)
+- Knowledge of Angular

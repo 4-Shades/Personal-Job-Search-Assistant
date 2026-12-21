@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["authentication|authorization|authentication and authorization", "automated testing|automated tests|unit testing|integration testing|unit and integration", "ORM|object-relational mapping"],
+  "requiredTechnologies": ["Node.js|Node|NodeJS", "Express|Express.js", "React", "PostgreSQL|Postgres", "Prisma", "Sequelize", "JWT", "OAuth|OAuth 2.0", "Docker"],
+  "preferredSkills": ["healthcare|healthcare software"],
+  "preferredTechnologies": ["GraphQL", "AWS Lambda|Lambda"],
+  "requiredQualifications": [],
+  "preferredQualifications": [],
+  "minimumYearsExperience": 3,
+  "workArrangement": "REMOTE",
+  "deadline": "2027-01-10"
+}

@@ -1,0 +1,15 @@
+SOC Analyst (Tier 1) - Alabang (Onsite, 24/7 shifting)
+
+Monitor, triage and escalate security alerts for our managed security clients.
+
+Qualifications:
+- Bachelor's degree in IT, Computer Science or a related field
+- At least 1 year of experience in a Security Operations Center or IT security role
+- Hands-on experience with a SIEM such as Splunk or Microsoft Sentinel
+- Knowledge of networking fundamentals and common attack techniques (MITRE ATT&CK)
+- Experience with incident response and log analysis
+- CompTIA Security+ certification is required
+
+Preferred:
+- Experience with EDR tools such as CrowdStrike
+- Basic scripting in Python or PowerShell

@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["SIEM|security monitoring|alert triage|triage", "networking|networking fundamentals", "incident response", "log analysis", "attack techniques|common attack techniques|threat analysis"],
+  "requiredTechnologies": ["Splunk", "Microsoft Sentinel|Sentinel", "MITRE ATT&CK|MITRE"],
+  "preferredSkills": ["scripting|basic scripting"],
+  "preferredTechnologies": ["CrowdStrike|EDR", "Python", "PowerShell"],
+  "requiredQualifications": ["Bachelor's degree|Bachelor|Computer Science|IT", "CompTIA Security+|Security+"],
+  "preferredQualifications": [],
+  "minimumYearsExperience": 1,
+  "workArrangement": "ONSITE",
+  "deadline": null
+}

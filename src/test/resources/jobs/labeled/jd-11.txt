@@ -1,0 +1,14 @@
+Machine Learning Intern (6 months) - Pasig (Hybrid)
+
+Work with our data science team on recommendation models.
+
+Who we are looking for:
+- Currently enrolled in or a recent graduate of Computer Science, Data Science, Mathematics or a related program
+- Good Python skills, including NumPy and pandas
+- Familiar with scikit-learn
+- Understanding of basic statistics and machine learning concepts such as regression, classification and model evaluation
+- Comfortable with Jupyter notebooks
+
+It would be great if you have used PyTorch or TensorFlow, or have joined a Kaggle competition.
+
+Internship allowance provided. Apply by January 15, 2027.

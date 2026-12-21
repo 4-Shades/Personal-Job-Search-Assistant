@@ -1,0 +1,3 @@
+Data Analyst (Remote, Philippines)
+
+We are a growing e-commerce company and we need a Data Analyst who can turn sales and customer data into clear recommendations. You will build dashboards in Power BI, write SQL queries against our data warehouse, and clean data with Python (pandas). Strong Excel skills are essential, and you should be comfortable presenting findings to non-technical stakeholders. Experience with Google Analytics is a plus. Candidates should have 2 years of experience in an analytics role. This is a fully remote position.

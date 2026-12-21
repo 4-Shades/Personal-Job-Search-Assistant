@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["technical writing|documentation|API documentation|developer documentation|onboarding guides|document", "reading code|code samples|read code samples", "docs-as-code|docs as code|static site generator"],
+  "requiredTechnologies": ["JavaScript", "Python", "Markdown", "Git"],
+  "preferredSkills": [],
+  "preferredTechnologies": ["Docusaurus"],
+  "requiredQualifications": ["portfolio"],
+  "preferredQualifications": [],
+  "minimumYearsExperience": null,
+  "workArrangement": "NOT_STATED",
+  "deadline": null
+}

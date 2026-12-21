@@ -1,0 +1,17 @@
+QA Engineer - Cebu IT Park (On-site)
+
+Responsibilities: design and execute test cases, report defects, and automate regression tests for our web applications.
+
+Qualifications:
+- 2+ years of experience in software testing
+- Experience with Selenium WebDriver for test automation
+- Knowledge of Java or Python for writing automated tests
+- Experience with API testing using Postman
+- Familiar with Jira for defect tracking
+- ISTQB Foundation Level certification is required
+
+Preferred:
+- Experience with Cypress
+- Knowledge of performance testing with JMeter
+
+Deadline for applications: 15 February 2027.

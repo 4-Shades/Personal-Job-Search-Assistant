@@ -1,0 +1,11 @@
+Salesforce Developer - Remote (PH-based)
+
+Requirements:
+- 3 years of Salesforce development experience
+- Strong Apex and SOQL
+- Lightning Web Components (LWC)
+- Experience with Salesforce integrations using REST and SOAP APIs
+- Salesforce Platform Developer I certification (required)
+- Experience with Git-based deployment (SFDX)
+
+Preferred: Platform Developer II, experience with Sales Cloud and Service Cloud.

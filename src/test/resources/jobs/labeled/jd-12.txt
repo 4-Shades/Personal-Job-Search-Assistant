@@ -1,0 +1,14 @@
+Business Analyst - Makati (On-site)
+
+Bridge business teams and developers on our core banking modernization project.
+
+Requirements:
+- Minimum 3 years as a Business Analyst in banking or financial services
+- Experience gathering and documenting requirements (BRD, user stories, acceptance criteria)
+- Process mapping using BPMN
+- Proficient in SQL for data validation
+- Experience working in Agile/Scrum teams
+- Strong stakeholder management and communication
+- Experience with Jira and Confluence
+
+Preferred: CBAP or PMI-PBA certification; knowledge of Visio.

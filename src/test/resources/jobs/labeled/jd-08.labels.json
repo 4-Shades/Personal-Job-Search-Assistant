@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["object-oriented programming|OOP|object oriented programming", "SOLID|SOLID principles", "stored procedures"],
+  "requiredTechnologies": ["C#", ".NET|.NET Core|.NET 6|dotnet", "ASP.NET Core|ASP.NET Core Web API|ASP.NET|Web API", "SQL Server|MS SQL|Microsoft SQL Server", "Entity Framework Core|Entity Framework|EF Core", "Azure DevOps"],
+  "preferredSkills": [],
+  "preferredTechnologies": ["Azure|Azure Functions|App Service", "Angular"],
+  "requiredQualifications": [],
+  "preferredQualifications": [],
+  "minimumYearsExperience": 3,
+  "workArrangement": "HYBRID",
+  "deadline": null
+}

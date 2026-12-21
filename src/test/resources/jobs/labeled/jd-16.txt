@@ -1,0 +1,5 @@
+Technical Writer (Contract)
+
+We need a technical writer to document our public REST API and write onboarding guides for developers.
+
+You should be able to read code samples in JavaScript or Python, write clear Markdown, and work with docs-as-code tools such as Git and a static site generator (Docusaurus preferred). A portfolio of published developer documentation is required.

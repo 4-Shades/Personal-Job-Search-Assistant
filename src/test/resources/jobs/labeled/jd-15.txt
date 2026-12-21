@@ -1,0 +1,13 @@
+Network Engineer - Mandaue City, Cebu (Onsite)
+
+Design, configure and maintain the LAN, WAN and wireless networks of our branches.
+
+Requirements:
+- 3+ years of hands-on experience as a network engineer
+- CCNA certification (CCNP is an advantage)
+- Strong knowledge of routing and switching (OSPF, BGP, VLANs)
+- Experience with Cisco and Fortinet firewalls
+- Experience configuring site-to-site VPNs
+- Familiar with network monitoring tools such as PRTG or Zabbix
+
+Applications are accepted until February 5, 2027.

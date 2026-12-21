@@ -115,6 +115,8 @@ Each phase lists its goal, the requirements it closes, the BDD sections and TDD 
   - Try embeddings from Ollama and from an in-process model. Compare speed and retrieval quality on 20 evidence items
   - Propose the match-strength thresholds (assumption A6) from the labeled sample
   - Confirm assumptions A1–A5, A7, A8, A12 with yourself as product owner
+  - Act on the phase 2 spike results ([docs/spikes/2026-12-21-extraction-spike.md](spikes/2026-12-21-extraction-spike.md)): grounding check (R1), prompt v1 (R2), and decide on R3 and R4. Rerun on the real labeled set if it has been found (R5)
+  - Confirm the SRS-76 metric: a required label counts as found in either required list (skills or technologies)
   - **M0 review:** if recall is well below 90%, choose a direction before continuing: improve the prompt, try a different model, or plan more user correction (SRS-24)
 - **Exit criteria:** M0 done when the extraction accuracy is known (SRS 4.1). Embedding source and A6 decided
 - **Demo:** a DOCX created by the spike, plus a one-page decision record in `docs/decisions/`

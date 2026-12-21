@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["integrations|Salesforce integrations|API integration|integration", "deployment|Git-based deployment"],
+  "requiredTechnologies": ["Salesforce", "Apex", "SOQL", "Lightning Web Components|LWC", "REST|REST API|REST APIs", "SOAP|SOAP API|SOAP APIs", "Git", "SFDX|Salesforce DX"],
+  "preferredSkills": [],
+  "preferredTechnologies": ["Sales Cloud", "Service Cloud"],
+  "requiredQualifications": ["Platform Developer I|Salesforce Platform Developer I|PD1"],
+  "preferredQualifications": ["Platform Developer II|PD2"],
+  "minimumYearsExperience": 3,
+  "workArrangement": "REMOTE",
+  "deadline": null
+}

@@ -1,0 +1,14 @@
+PHP Developer (Laravel) - Davao City (Onsite)
+
+About us: a small agency building websites and web apps for local businesses. Internally we use Slack, Google Workspace and Trello to stay organized.
+
+Requirements:
+- 2 years of professional experience with PHP and the Laravel framework
+- Good knowledge of MySQL
+- Experience with JavaScript and jQuery
+- Able to build responsive layouts with Bootstrap
+- Experience deploying sites on Linux servers via cPanel or SSH
+
+Nice to have: Vue.js, WordPress theme development.
+
+Deadline: March 1, 2027

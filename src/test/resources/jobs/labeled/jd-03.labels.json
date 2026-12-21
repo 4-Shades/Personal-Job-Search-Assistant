@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["test automation|automated testing|automation testing|regression testing|automated tests", "API testing", "software testing|manual testing|test cases|testing", "defect tracking|bug tracking|defect reporting|defects"],
+  "requiredTechnologies": ["Selenium|Selenium WebDriver", "Java", "Python", "Postman", "Jira"],
+  "preferredSkills": ["performance testing"],
+  "preferredTechnologies": ["Cypress", "JMeter"],
+  "requiredQualifications": ["ISTQB|ISTQB Foundation Level"],
+  "preferredQualifications": [],
+  "minimumYearsExperience": 2,
+  "workArrangement": "ONSITE",
+  "deadline": "2027-02-15"
+}

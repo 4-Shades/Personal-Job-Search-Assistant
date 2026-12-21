@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["REST API design|REST API|RESTful API|REST", "unit testing|unit tests|unit test", "relational databases|relational database|RDBMS"],
+  "requiredTechnologies": ["Java", "Spring Boot", "SQL", "Git"],
+  "preferredSkills": [],
+  "preferredTechnologies": ["Docker", "AWS"],
+  "requiredQualifications": ["Bachelor's degree|Bachelor|Computer Science|Information Technology"],
+  "preferredQualifications": [],
+  "minimumYearsExperience": 1,
+  "workArrangement": "HYBRID",
+  "deadline": "2027-01-31"
+}

@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["message queues|message queue|messaging", "concurrency|concurrency patterns", "code reviews|code review"],
+  "requiredTechnologies": ["Go|Golang", "gRPC", "REST|REST API", "PostgreSQL|Postgres", "Redis", "RabbitMQ", "NATS"],
+  "preferredSkills": ["observability"],
+  "preferredTechnologies": ["Kubernetes", "OpenTelemetry"],
+  "requiredQualifications": [],
+  "preferredQualifications": [],
+  "minimumYearsExperience": 2,
+  "workArrangement": "HYBRID",
+  "deadline": null
+}

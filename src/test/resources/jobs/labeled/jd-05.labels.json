@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["infrastructure as code|IaC", "CI/CD|CI/CD pipelines|continuous integration|CI CD", "containerization|container orchestration|orchestration|containers", "scripting", "system administration|Linux system administration|Linux administration"],
+  "requiredTechnologies": ["AWS", "Terraform", "Docker", "Kubernetes", "GitHub Actions", "Jenkins", "Bash", "Python", "Linux"],
+  "preferredSkills": ["monitoring"],
+  "preferredTechnologies": ["Prometheus", "Grafana"],
+  "requiredQualifications": [],
+  "preferredQualifications": ["AWS Certified Solutions Architect|Solutions Architect"],
+  "minimumYearsExperience": 3,
+  "workArrangement": "HYBRID",
+  "deadline": "2027-01-20"
+}

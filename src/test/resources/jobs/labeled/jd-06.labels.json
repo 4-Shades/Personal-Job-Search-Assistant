@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["MVVM|MVVM architecture", "REST API|RESTful APIs|RESTful API|API integration|integrating RESTful APIs", "publishing apps|app publishing|Google Play Store|Play Store|Google Play"],
+  "requiredTechnologies": ["Kotlin", "Android", "Jetpack Compose", "Retrofit", "Git"],
+  "preferredSkills": ["unit testing"],
+  "preferredTechnologies": ["Firebase", "JUnit"],
+  "requiredQualifications": [],
+  "preferredQualifications": [],
+  "minimumYearsExperience": null,
+  "workArrangement": "REMOTE",
+  "deadline": null
+}

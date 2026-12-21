@@ -1,0 +1,4 @@
+Backend Engineer (Go)
+Location: Makati, hybrid
+
+We're hiring a backend engineer to build high-throughput services for our logistics platform. You'll need at least 2 years of experience writing production Go, solid knowledge of gRPC and REST, and experience with PostgreSQL and Redis. Experience with message queues (RabbitMQ or NATS) is required. Knowledge of Kubernetes is a plus, and experience with observability tooling (OpenTelemetry) would be nice. You should understand concurrency patterns and be comfortable doing code reviews.

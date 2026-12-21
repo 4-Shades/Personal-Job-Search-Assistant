@@ -1,0 +1,15 @@
+Full-Stack Developer (Node.js + React) - Remote
+
+Startup building scheduling software for clinics.
+
+Requirements:
+- 3 years building web applications with Node.js and Express
+- Front-end experience with React
+- Experience with PostgreSQL and an ORM such as Prisma or Sequelize
+- Authentication and authorization (JWT, OAuth 2.0)
+- Writing automated tests (unit and integration)
+- Comfortable with Docker for local development
+
+Nice to have: GraphQL, AWS Lambda, experience in healthcare software.
+
+Deadline: 2027-01-10. Fully remote within UTC+8 plus or minus 2 hours.

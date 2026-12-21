@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["data pipelines|data pipeline|ETL|batch and streaming data pipelines|data engineering", "data modeling|dimensional modeling|star schema|data modelling", "workflow orchestration|orchestrating workflows|orchestration"],
+  "requiredTechnologies": ["SQL", "Python", "Apache Spark|Spark|PySpark", "Apache Airflow|Airflow", "Snowflake", "BigQuery"],
+  "preferredSkills": ["streaming"],
+  "preferredTechnologies": ["Kafka|Apache Kafka", "dbt"],
+  "requiredQualifications": [],
+  "preferredQualifications": ["Computer Science|Statistics|Engineering|degree"],
+  "minimumYearsExperience": 4,
+  "workArrangement": "REMOTE",
+  "deadline": "2027-02-28"
+}

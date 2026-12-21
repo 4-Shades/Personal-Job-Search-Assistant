@@ -1,0 +1,17 @@
+Front-End Developer (React)
+
+Join our product team to build fast, accessible user interfaces.
+
+What you need:
+- Solid experience with React and TypeScript
+- Strong HTML5 and CSS3 skills, including responsive design
+- Experience consuming REST APIs
+- Experience with state management (Redux or similar)
+- Understanding of web accessibility (WCAG)
+
+Bonus points:
+- Next.js
+- Tailwind CSS
+- Experience writing tests with Jest
+
+We offer HMO from day one, 13th month pay and a yearly learning budget.

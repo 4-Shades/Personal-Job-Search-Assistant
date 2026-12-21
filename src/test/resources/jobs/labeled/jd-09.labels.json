@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["responsive design|responsive layouts|responsive layout", "deployment|deploying sites|web deployment|deploying"],
+  "requiredTechnologies": ["PHP", "Laravel", "MySQL", "JavaScript", "jQuery", "Bootstrap", "Linux", "cPanel", "SSH"],
+  "preferredSkills": ["theme development|WordPress theme development"],
+  "preferredTechnologies": ["Vue.js|Vue|VueJS", "WordPress"],
+  "requiredQualifications": [],
+  "preferredQualifications": [],
+  "minimumYearsExperience": 2,
+  "workArrangement": "ONSITE",
+  "deadline": "2027-03-01"
+}

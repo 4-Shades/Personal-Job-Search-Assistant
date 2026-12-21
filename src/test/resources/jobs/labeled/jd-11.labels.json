@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["statistics|basic statistics", "machine learning|machine learning concepts|ML", "regression", "classification", "model evaluation"],
+  "requiredTechnologies": ["Python", "NumPy", "pandas", "scikit-learn|sklearn|scikit learn", "Jupyter|Jupyter notebooks|Jupyter notebook"],
+  "preferredSkills": [],
+  "preferredTechnologies": ["PyTorch", "TensorFlow", "Kaggle"],
+  "requiredQualifications": ["Computer Science|Data Science|Mathematics|enrolled|recent graduate"],
+  "preferredQualifications": [],
+  "minimumYearsExperience": null,
+  "workArrangement": "HYBRID",
+  "deadline": "2027-01-15"
+}

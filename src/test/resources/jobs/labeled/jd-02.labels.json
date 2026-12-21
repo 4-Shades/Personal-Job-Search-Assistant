@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["data cleaning|data cleansing|clean data|cleaning data", "dashboards|dashboard|data visualization|dashboarding", "presenting findings|presentation|presenting|communication|stakeholder communication"],
+  "requiredTechnologies": ["Power BI", "SQL", "Python", "pandas", "Excel"],
+  "preferredSkills": [],
+  "preferredTechnologies": ["Google Analytics"],
+  "requiredQualifications": [],
+  "preferredQualifications": [],
+  "minimumYearsExperience": 2,
+  "workArrangement": "REMOTE",
+  "deadline": null
+}

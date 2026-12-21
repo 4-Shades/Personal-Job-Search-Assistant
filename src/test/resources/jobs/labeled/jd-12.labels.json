@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["requirements gathering|gathering requirements|requirements documentation|documenting requirements|requirements elicitation|gathering and documenting requirements", "user stories|acceptance criteria|BRD", "process mapping|BPMN|process modeling", "Agile|Scrum", "stakeholder management", "communication", "data validation"],
+  "requiredTechnologies": ["SQL", "Jira", "Confluence"],
+  "preferredSkills": [],
+  "preferredTechnologies": ["Visio|Microsoft Visio"],
+  "requiredQualifications": [],
+  "preferredQualifications": ["CBAP", "PMI-PBA|PMI PBA"],
+  "minimumYearsExperience": 3,
+  "workArrangement": "ONSITE",
+  "deadline": null
+}

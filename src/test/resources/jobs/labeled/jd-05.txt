@@ -1,0 +1,18 @@
+DevOps Engineer - BGC, Taguig (Hybrid)
+
+You will own our CI/CD pipelines and cloud infrastructure.
+
+Must have:
+- 3 or more years in a DevOps or Site Reliability role
+- Strong experience with AWS (EC2, S3, IAM, VPC)
+- Infrastructure as code using Terraform
+- Containerization with Docker and orchestration with Kubernetes
+- Building CI/CD pipelines with GitHub Actions or Jenkins
+- Scripting in Bash or Python
+- Linux system administration
+
+Good to have:
+- AWS Certified Solutions Architect - Associate
+- Monitoring with Prometheus and Grafana
+
+Applications close on 2027-01-20.

@@ -1,0 +1,18 @@
+Data Engineer - Remote (Asia time zones)
+
+Build and maintain batch and streaming data pipelines that feed our analytics platform.
+
+Required:
+- 4+ years of data engineering experience
+- Expert SQL and strong Python
+- Experience with Apache Spark
+- Experience orchestrating workflows with Apache Airflow
+- Experience with a cloud data warehouse such as Snowflake or BigQuery
+- Data modeling (dimensional / star schema)
+
+Preferred:
+- Kafka for streaming
+- dbt
+- A degree in Computer Science, Statistics or Engineering
+
+Apply before 2027-02-28.

@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["technical support|IT support|helpdesk|IT helpdesk|troubleshooting", "networking|basic networking|networking knowledge", "customer service", "communication|communication skills", "user management|Active Directory user management"],
+  "requiredTechnologies": ["Windows|Windows 10|Windows 11", "Microsoft 365|Office 365|M365", "Active Directory", "TCP/IP|TCP IP", "DNS", "DHCP"],
+  "preferredSkills": [],
+  "preferredTechnologies": [],
+  "requiredQualifications": ["BS Information Technology|Information Technology|Computer Engineering|Bachelor"],
+  "preferredQualifications": ["CompTIA A+|A+"],
+  "minimumYearsExperience": 1,
+  "workArrangement": "ONSITE",
+  "deadline": "2026-12-30"
+}

@@ -1,0 +1,15 @@
+Android Developer (Kotlin) - Remote
+
+We're building a mobile banking app used by over a million Filipinos.
+
+Requirements:
+- Proven experience building Android apps with Kotlin
+- Experience with Jetpack Compose
+- Familiarity with MVVM architecture
+- Experience integrating RESTful APIs using Retrofit
+- Experience publishing apps to the Google Play Store
+- Knowledge of Git
+
+Nice to have: experience with Firebase, and unit testing with JUnit.
+
+This is a remote role open to candidates anywhere in the Philippines.

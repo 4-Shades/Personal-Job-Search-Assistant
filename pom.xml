@@ -21,6 +21,8 @@
 
         <!-- Library versions -->
         <javafx.version>25.0.1</javafx.version>
+        <langchain4j.version>1.24.1</langchain4j.version>
+        <hibernate.validator.version>9.2.0.Final</hibernate.validator.version>
         <junit.version>5.13.4</junit.version>
         <assertj.version>3.27.3</assertj.version>
         <testfx.version>4.0.18</testfx.version>
@@ -53,6 +55,13 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <dependency>
+                <groupId>dev.langchain4j</groupId>
+                <artifactId>langchain4j-bom</artifactId>
+                <version>${langchain4j.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -62,6 +71,19 @@
             <groupId>org.openjfx</groupId>
             <artifactId>javafx-controls</artifactId>
             <version>${javafx.version}</version>
+        </dependency>
+
+        <!-- Reasoning layer: LLM calls and structured output through Ollama (SRS 2.6) -->
+        <dependency>
+            <groupId>dev.langchain4j</groupId>
+            <artifactId>langchain4j-ollama</artifactId>
+        </dependency>
+
+        <!-- Typed records: Bean Validation (SRS 2.6). Jackson comes with LangChain4j -->
+        <dependency>
+            <groupId>org.hibernate.validator</groupId>
+            <artifactId>hibernate-validator</artifactId>
+            <version>${hibernate.validator.version}</version>
         </dependency>
 
         <!-- Tests (SRS 2.6: JUnit 5 and TestFX; AssertJ per decision D3) -->

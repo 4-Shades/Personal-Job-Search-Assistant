@@ -1,0 +1,11 @@
+{
+  "requiredSkills": ["routing and switching|routing|switching", "network monitoring", "firewalls|firewall", "network design|network configuration|LAN|WAN|wireless networks|wireless"],
+  "requiredTechnologies": ["Cisco", "Fortinet|FortiGate", "OSPF", "BGP", "VLAN|VLANs", "VPN|site-to-site VPN|site-to-site VPNs", "PRTG", "Zabbix"],
+  "preferredSkills": [],
+  "preferredTechnologies": [],
+  "requiredQualifications": ["CCNA"],
+  "preferredQualifications": ["CCNP"],
+  "minimumYearsExperience": 3,
+  "workArrangement": "ONSITE",
+  "deadline": "2027-02-05"
+}
