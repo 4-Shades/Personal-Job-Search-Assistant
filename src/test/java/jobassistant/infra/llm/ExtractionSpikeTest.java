@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import jobassistant.testfixtures.labeled.ExtractionScore;
@@ -29,12 +30,15 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Phase 2 extraction spike (TDD.md slice 0.1): measures how well the local model
- * extracts requirements from the labeled sample. It reports and does not gate.
+ * Extraction spike (TDD.md slice 0.1): measures how well the local model extracts
+ * requirements from the labeled sample, before and after the deterministic
+ * post-processing (grounding check, text fields, technology dictionary). It
+ * reports and does not gate.
  *
  * <p>Run with {@code mvnw test -Pllm}. Options: {@code -Dollama.model=qwen2.5:3b},
- * {@code -Dollama.baseUrl=...}, {@code -Djobs.dir=path/to/real/sample}. The
- * report goes to {@code target/extraction-spike/}.
+ * {@code -Dprompt.version=v0}, {@code -Dollama.baseUrl=...},
+ * {@code -Djobs.dir=path/to/real/sample}. The report and the raw model output go
+ * to {@code target/extraction-spike/}.
  */
 @Tag("llm")
 @DisplayName("Extraction spike")
@@ -43,40 +47,42 @@ class ExtractionSpikeTest {
     /** "Retry up to two times" (SRS-23, assumption A3): 3 attempts in total. */
     private static final int MAX_ATTEMPTS = 3;
 
-    /** SRS-76 target, shown in the report for comparison. */
+    /** SRS-76 target. */
     private static final double TARGET_RECALL = 0.90;
 
-    /** SRS-73 target per extraction, shown in the report for comparison. */
+    /** SRS-73 target per extraction. */
     private static final Duration TARGET_TIME = Duration.ofSeconds(60);
 
     private record JobResult(String id, int attempts, boolean firstAttemptValid, boolean valid,
-            Duration firstCall, Duration total, ExtractionScore score, List<String> lastProblems,
-            String lastRawOutput) {
+            Duration firstCall, Duration total, ExtractionScore raw, ExtractionScore processed,
+            List<String> dropped, List<String> moved, List<String> lastProblems, String lastRawOutput) {
     }
 
     @Test
     @DisplayName("measures recall and time on the labeled sample")
     void measure() throws IOException {
         OllamaSettings settings = OllamaSettings.fromSystemProperties();
+        ExtractionPrompt prompt = ExtractionPrompt.load(System.getProperty("prompt.version", ExtractionPrompt.VERSION));
         String digest = modelDigest(settings);
         List<LabeledJob> sample = LabeledJob.loadSample();
         assertThat(sample).as("labeled sample").isNotEmpty();
 
-        RequirementExtractor extractor = RequirementExtractor.forOllama(settings);
+        RequirementExtractor extractor = RequirementExtractor.forOllama(settings, prompt);
+        ExtractionPostProcessor postProcessor = new ExtractionPostProcessor(TechnologyDictionary.load());
 
         // The first call loads the model into memory. Time it separately.
         Duration warmUp = extractor.extract(sample.getFirst().description()).elapsed();
 
         List<JobResult> results = new ArrayList<>();
         for (LabeledJob job : sample) {
-            results.add(run(extractor, job));
+            results.add(run(extractor, postProcessor, job));
             System.out.printf("%s done%n", job.id());
         }
 
-        String report = report(settings, digest, extractor.prompt().version(), sample.size(), warmUp, results);
-        String modelSlug = settings.modelName().replaceAll("[^A-Za-z0-9.]+", "_");
-        Path out = Path.of("target", "extraction-spike", "report-" + modelSlug + ".md");
-        Path rawDir = out.resolveSibling("raw-" + modelSlug);
+        String report = report(settings, digest, prompt.version(), sample.size(), warmUp, results);
+        String slug = (settings.modelName() + "-" + prompt.version()).replaceAll("[^A-Za-z0-9.-]+", "_");
+        Path out = Path.of("target", "extraction-spike", "report-" + slug + ".md");
+        Path rawDir = out.resolveSibling("raw-" + slug);
         Files.createDirectories(rawDir);
         Files.writeString(out, report, StandardCharsets.UTF_8);
         for (JobResult r : results) {
@@ -89,7 +95,8 @@ class ExtractionSpikeTest {
         assertThat(results).hasSize(sample.size());
     }
 
-    private static JobResult run(RequirementExtractor extractor, LabeledJob job) {
+    private static JobResult run(RequirementExtractor extractor, ExtractionPostProcessor postProcessor,
+            LabeledJob job) {
         Duration total = Duration.ZERO;
         Duration first = null;
         ExtractionAttempt attempt = null;
@@ -107,11 +114,17 @@ class ExtractionSpikeTest {
                 break;
             }
         }
-        ExtractionScore score = attempt.requirements()
-                .map(r -> ExtractionScore.of(job.labels(), r))
-                .orElseGet(() -> ExtractionScore.failed(job.labels()));
-        return new JobResult(job.id(), attempts, firstValid, attempt.isValid(), first, total, score,
-                attempt.problems(), attempt.rawOutput());
+        if (attempt.requirements().isEmpty()) {
+            ExtractionScore failed = ExtractionScore.failed(job.labels());
+            return new JobResult(job.id(), attempts, firstValid, false, first, total, failed, failed,
+                    List.of(), List.of(), attempt.problems(), attempt.rawOutput());
+        }
+        ExtractedJobRequirements raw = attempt.requirements().get();
+        ExtractionPostProcessor.Result processed = postProcessor.process(job.description(), raw);
+        return new JobResult(job.id(), attempts, firstValid, true, first, total,
+                ExtractionScore.of(job.labels(), raw),
+                ExtractionScore.of(job.labels(), processed.requirements()),
+                processed.dropped(), processed.moved(), attempt.problems(), attempt.rawOutput());
     }
 
     private static String modelDigest(OllamaSettings settings) {
@@ -139,28 +152,15 @@ class ExtractionSpikeTest {
 
     private static String report(OllamaSettings settings, String digest, String promptVersion, int sampleSize,
             Duration warmUp, List<JobResult> results) {
-        int reqLabels = sum(results, r -> r.score().requiredLabels());
-        int reqFound = sum(results, r -> r.score().requiredFound());
-        int reqStrict = sum(results, r -> r.score().requiredFoundStrict());
-        int asPreferred = sum(results, r -> r.score().requiredFoundOnlyAsPreferred());
-        int prefLabels = sum(results, r -> r.score().preferredLabels());
-        int prefFound = sum(results, r -> r.score().preferredFound());
-        int qualLabels = sum(results, r -> r.score().qualificationLabels());
-        int qualFound = sum(results, r -> r.score().qualificationsFound());
-        int extras = sum(results, r -> r.score().extras().size());
-        int extractedRequired = reqFound + extras;
-        int years = count(results, r -> r.score().yearsCorrect());
-        int arrangement = count(results, r -> r.score().arrangementCorrect());
-        int deadline = count(results, r -> r.score().deadlineCorrect());
-        int firstValid = count(results, JobResult::firstAttemptValid);
-        int valid = count(results, JobResult::valid);
+        int n = results.size();
         List<Duration> firstCalls = results.stream().map(JobResult::firstCall).sorted().toList();
         Duration mean = firstCalls.stream().reduce(Duration.ZERO, Duration::plus).dividedBy(firstCalls.size());
         Duration median = firstCalls.get(firstCalls.size() / 2);
         Duration max = firstCalls.getLast();
         Duration slowestTotal = results.stream().map(JobResult::total).max(Comparator.naturalOrder()).orElseThrow();
+        int dropped = sum(results, r -> r.dropped().size());
+        int moved = sum(results, r -> r.moved().size());
 
-        double recall = ratio(reqFound, reqLabels);
         var out = new StringBuilder();
         line(out, "# Extraction spike report");
         line(out, "");
@@ -172,37 +172,48 @@ class ExtractionSpikeTest {
         line(out, "| Prompt | " + promptVersion + " |");
         line(out, "| Settings | temperature " + settings.temperature() + ", seed " + settings.seed()
                 + ", context " + settings.contextWindow() + " |");
-        line(out, "| Sample | " + sampleSize + " descriptions from `" + System.getProperty("jobs.dir", LabeledJob.DEFAULT_RESOURCE) + "` |");
+        line(out, "| Sample | " + sampleSize + " descriptions from `"
+                + System.getProperty("jobs.dir", LabeledJob.DEFAULT_RESOURCE) + "` |");
         line(out, "");
         line(out, "## Summary");
         line(out, "");
-        line(out, "| Measure | Result | Target |");
-        line(out, "|---|---|---|");
-        line(out, "| **Required skill recall (SRS-76)** | **" + pct(recall) + "** (" + reqFound + " of " + reqLabels
-                + ") | " + pct(TARGET_RECALL) + (recall >= TARGET_RECALL ? " met" : " not met") + " |");
-        line(out, "| Required recall in the right list (skills vs technologies) | " + pct(ratio(reqStrict, reqLabels))
-                + " | Informational |");
-        line(out, "| Required items extracted only as preferred | " + asPreferred + " | |");
-        line(out, "| Extracted required items matching no label | " + extras + " of " + extractedRequired
-                + " (" + pct(ratio(extras, extractedRequired)) + ") | |");
-        line(out, "| Preferred recall | " + pct(ratio(prefFound, prefLabels)) + " (" + prefFound + " of " + prefLabels + ") | |");
-        line(out, "| Required qualification recall | " + pct(ratio(qualFound, qualLabels)) + " (" + qualFound + " of " + qualLabels + ") | |");
-        line(out, "| Minimum years correct | " + years + " of " + results.size() + " | |");
-        line(out, "| Work arrangement correct | " + arrangement + " of " + results.size() + " | |");
-        line(out, "| Deadline correct | " + deadline + " of " + results.size() + " | |");
-        line(out, "| Valid on first attempt | " + firstValid + " of " + results.size() + " | |");
-        line(out, "| Valid within " + MAX_ATTEMPTS + " attempts | " + valid + " of " + results.size() + " | |");
+        line(out, "| Measure | Model output | After post-processing | Target |");
+        line(out, "|---|---|---|---|");
+        double rawRecall = recall(results, JobResult::raw);
+        double processedRecall = recall(results, JobResult::processed);
+        line(out, "| **Required skill recall (SRS-76)** | **" + pct(rawRecall) + "** | **" + pct(processedRecall)
+                + "** | " + pct(TARGET_RECALL) + (processedRecall >= TARGET_RECALL ? " met" : " not met") + " |");
+        row(out, "Required recall in the right list", results, s -> pct(ratio(s, ExtractionScore::requiredFoundStrict,
+                ExtractionScore::requiredLabels)));
+        row(out, "Required items extracted only as preferred", results,
+                s -> String.valueOf(sumScores(s, ExtractionScore::requiredFoundOnlyAsPreferred)));
+        row(out, "Required items matching no label", results, s -> sumScores(s, x -> x.extras().size()) + " of "
+                + (sumScores(s, ExtractionScore::requiredFound) + sumScores(s, x -> x.extras().size())));
+        row(out, "Preferred recall", results, s -> pct(ratio(s, ExtractionScore::preferredFound,
+                ExtractionScore::preferredLabels)));
+        row(out, "Required qualification recall", results, s -> pct(ratio(s, ExtractionScore::qualificationsFound,
+                ExtractionScore::qualificationLabels)));
+        row(out, "Minimum years correct", results, s -> countScores(s, ExtractionScore::yearsCorrect) + " of " + n);
+        row(out, "Work arrangement correct", results,
+                s -> countScores(s, ExtractionScore::arrangementCorrect) + " of " + n);
+        row(out, "Deadline correct", results, s -> countScores(s, ExtractionScore::deadlineCorrect) + " of " + n);
+        line(out, "| Items dropped as not in the description | | " + dropped + " | |");
+        line(out, "| Items moved from skills to technologies | | " + moved + " | |");
+        line(out, "| Valid on first attempt | " + count(results, JobResult::firstAttemptValid) + " of " + n + " | | |");
+        line(out, "| Valid within " + MAX_ATTEMPTS + " attempts | " + count(results, JobResult::valid) + " of " + n
+                + " | | |");
         line(out, "| Time per extraction (first attempt) | mean " + secs(mean) + ", median " + secs(median)
-                + ", max " + secs(max) + " | " + secs(TARGET_TIME) + (max.compareTo(TARGET_TIME) <= 0 ? " met" : " not met") + " |");
-        line(out, "| Slowest job including retries | " + secs(slowestTotal) + " | |");
-        line(out, "| Warm-up call (loads the model) | " + secs(warmUp) + " | |");
+                + ", max " + secs(max) + " | | " + secs(TARGET_TIME)
+                + (max.compareTo(TARGET_TIME) <= 0 ? " met" : " not met") + " |");
+        line(out, "| Slowest job including retries | " + secs(slowestTotal) + " | | |");
+        line(out, "| Warm-up call (loads the model) | " + secs(warmUp) + " | | |");
         line(out, "");
-        line(out, "## Per description");
+        line(out, "## Per description, after post-processing");
         line(out, "");
-        line(out, "| Job | Recall | Strict | Pref | Years | Arr. | Deadline | Attempts | Time | Missed required | Extras |");
+        line(out, "| Job | Recall | Strict | Pref | Years | Arr. | Deadline | Time | Missed required | Extras | Dropped |");
         line(out, "|---|---|---|---|---|---|---|---|---|---|---|");
         for (JobResult r : results) {
-            ExtractionScore s = r.score();
+            ExtractionScore s = r.processed();
             line(out, "| " + r.id()
                     + " | " + s.requiredFound() + "/" + s.requiredLabels()
                     + " | " + s.requiredFoundStrict() + "/" + s.requiredLabels()
@@ -210,10 +221,10 @@ class ExtractionSpikeTest {
                     + " | " + mark(s.yearsCorrect())
                     + " | " + mark(s.arrangementCorrect())
                     + " | " + mark(s.deadlineCorrect())
-                    + " | " + r.attempts() + (r.valid() ? "" : " (all invalid)")
-                    + " | " + secs(r.total())
+                    + " | " + secs(r.total()) + (r.attempts() > 1 ? " (" + r.attempts() + " tries)" : "")
                     + " | " + escape(String.join(", ", s.missedRequired()))
-                    + " | " + escape(String.join(", ", s.extras())) + " |");
+                    + " | " + escape(String.join(", ", s.extras()))
+                    + " | " + escape(String.join(", ", r.dropped())) + " |");
         }
         List<JobResult> invalid = results.stream().filter(r -> !r.valid()).toList();
         if (!invalid.isEmpty()) {
@@ -227,16 +238,38 @@ class ExtractionSpikeTest {
         return out.toString();
     }
 
+    private static void row(StringBuilder out, String label, List<JobResult> results,
+            Function<List<ExtractionScore>, String> measure) {
+        List<ExtractionScore> raw = results.stream().map(JobResult::raw).toList();
+        List<ExtractionScore> processed = results.stream().map(JobResult::processed).toList();
+        line(out, "| " + label + " | " + measure.apply(raw) + " | " + measure.apply(processed) + " | |");
+    }
+
+    private static double recall(List<JobResult> results, Function<JobResult, ExtractionScore> which) {
+        List<ExtractionScore> scores = results.stream().map(which).toList();
+        return ratio(scores, ExtractionScore::requiredFound, ExtractionScore::requiredLabels);
+    }
+
+    private static double ratio(List<ExtractionScore> scores, ToIntFunction<ExtractionScore> part,
+            ToIntFunction<ExtractionScore> whole) {
+        int w = sumScores(scores, whole);
+        return w == 0 ? 0 : (double) sumScores(scores, part) / w;
+    }
+
+    private static int sumScores(List<ExtractionScore> scores, ToIntFunction<ExtractionScore> f) {
+        return scores.stream().mapToInt(f).sum();
+    }
+
+    private static int countScores(List<ExtractionScore> scores, Predicate<ExtractionScore> f) {
+        return (int) scores.stream().filter(f).count();
+    }
+
     private static int sum(List<JobResult> results, ToIntFunction<JobResult> f) {
         return results.stream().mapToInt(f).sum();
     }
 
     private static int count(List<JobResult> results, Predicate<JobResult> f) {
         return (int) results.stream().filter(f).count();
-    }
-
-    private static double ratio(int part, int whole) {
-        return whole == 0 ? 0 : (double) part / whole;
     }
 
     private static String pct(double value) {

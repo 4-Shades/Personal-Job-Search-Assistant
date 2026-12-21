@@ -9,3 +9,7 @@ One line per working day: done, next, blocked (IMPLEMENTATION.md section 2.2).
 ## Phase 2: Extraction spike
 
 - 2026-12-21: Done: LangChain4j 1.24.1 and Hibernate Validator 9.2.0 added. `ExtractedJobRequirements` with validation, prompt v0, `RequirementExtractor`, 47 default tests green. Web variant's labeled set not found, so 20 synthetic labeled descriptions drafted as a stand-in. Spike measured: llama3.2:3b 86.6% recall (target 90%), about 3 s per job, but it invents degrees in 8 of 20 jobs. qwen2.5:3b 77.5%. Results in `docs/spikes/2026-12-21-extraction-spike.md`. Next: phase 3, starting with recommendations R1 to R5. Blocked: the real labeled set from the web variant.
+
+## Phase 3: DOCX spike and M0 review
+
+- 2026-12-21: Done: the product owner confirmed assumptions A1 to A5, A7, A8 and A12 and the SRS-76 metric. Built `ExtractionPostProcessor` test first (grounding check, deadline and years from the text, technology dictionary) and prompt v2: llama3.2:3b now reaches 88.8% recall and 20 of 20 deadlines and years, with no invented degrees. DOCX round trip with POI passes. Embedding spike: in-process bge-small-en-v1.5 is best (27 of 29 top-1, 2 ms per item); A6 thresholds set to 0.75 and 0.66. M0 review: go to M1 with conditions (decision 0002). Next: phase 4. Blocked: the real labeled set (open item O1).

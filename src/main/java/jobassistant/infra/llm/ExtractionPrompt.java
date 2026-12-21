@@ -22,36 +22,44 @@ import java.util.regex.Pattern;
  */
 public final class ExtractionPrompt {
 
-    public static final String VERSION = "v0";
+    /** The prompt version the application uses. Older versions stay for comparison. */
+    public static final String VERSION = "v2";
 
     static final String OPEN_TAG = "<job_description>";
     static final String CLOSE_TAG = "</job_description>";
 
-    private static final String RESOURCE = "/prompts/extract-requirements-" + VERSION + ".txt";
     private static final Pattern TAG_IN_TEXT = Pattern.compile("(?i)<\\s*(/?)\\s*job_description\\s*>");
 
+    private final String version;
     private final String systemText;
     private final JsonSchema schema;
 
-    private ExtractionPrompt(String systemText) {
+    private ExtractionPrompt(String version, String systemText) {
+        this.version = version;
         this.systemText = systemText;
         this.schema = buildSchema();
     }
 
     /** Loads the current prompt version from the class path. */
     public static ExtractionPrompt load() {
-        try (InputStream in = ExtractionPrompt.class.getResourceAsStream(RESOURCE)) {
+        return load(VERSION);
+    }
+
+    /** Loads a given prompt version, such as "v0", from the class path. */
+    public static ExtractionPrompt load(String version) {
+        String resource = "/prompts/extract-requirements-" + version + ".txt";
+        try (InputStream in = ExtractionPrompt.class.getResourceAsStream(resource)) {
             if (in == null) {
-                throw new IllegalStateException("Missing prompt resource " + RESOURCE);
+                throw new IllegalArgumentException("Unknown prompt version " + version + " (no " + resource + ")");
             }
-            return new ExtractionPrompt(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            return new ExtractionPrompt(version, new String(in.readAllBytes(), StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new UncheckedIOException("Cannot read prompt resource " + RESOURCE, e);
+            throw new UncheckedIOException("Cannot read prompt resource " + resource, e);
         }
     }
 
     public String version() {
-        return VERSION;
+        return version;
     }
 
     /** The system message: instructions only, never job content. */

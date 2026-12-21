@@ -50,6 +50,25 @@ Prompt v0, temperature 0, seed 42. Each model run twice with identical results.
 | R4 | **Technology dictionary:** move items found in a list of known technologies from skills to technologies | Raises strict recall without relying on the model |
 | R5 | **Rerun on the real labeled set**, then decide. If recall is still under 90% after R1 to R4, plan on user correction (SRS-24) as the safety net rather than changing models | Decision based on the real sample |
 
+## Phase 3 follow-up
+
+R1, R3 and R4 were built as `ExtractionPostProcessor` (grounding check, text fields, technology dictionary), test first. R2 went through two versions. All runs on llama3.2:3b except the last row. Same synthetic sample.
+
+| Prompt | Recall, model only | Recall after post-processing | Right list | Qualifications | Deadline | Arrangement | Items dropped |
+|---|---|---|---|---|---|---|---|
+| v0 | 86.6% | 86.6% | 81.3% | 90.9% | 20 of 20 | 20 of 20 | 17 |
+| v1 ("do not assume a degree") | 87.2% | 87.2% | 82.4% | 72.7% | 20 of 20 | 19 of 20 | 3 |
+| **v2 (v1 without the degree rule)** | **88.8%** | **88.8%** | **84.0%** | **90.9%** | **20 of 20** | **19 of 20** | **7** |
+| v1, qwen2.5:3b | 82.9% | 82.9% | 67.9% | 45.5% | 20 of 20 | 20 of 20 | 0 |
+
+Full reports: [v0](2026-12-21-extraction-report-llama3.2_3b-v0-postprocessed.md), [v1](2026-12-21-extraction-report-llama3.2_3b-v1-postprocessed.md), [v2](2026-12-21-extraction-report-llama3.2_3b-v2-postprocessed.md), [qwen v1](2026-12-21-extraction-report-qwen2.5_3b-v1-postprocessed.md).
+
+- **The grounding check removed invented items without losing real ones.** On v0 it dropped 17 items, all invented (13 degrees, Docker and Kubernetes for a data analyst, and two copied prompt examples), and recall did not fall.
+- **Text fields fixed every deadline,** including the one the model missed, and keep years at 20 of 20.
+- **The dictionary raised "right list" from about 70% to 84%,** which matters for keeping factors S and T apart.
+- **v1's "do not assume a degree" rule backfired:** the model stopped listing real requirements such as CCNA. With the grounding check in place, that rule is unnecessary, so v2 drops it.
+- **v2 with post-processing is the best result, at 88.8%,** 1.2 points (about 2 items) short of the 90% target. The one arrangement miss is jd-04, which states no arrangement and was read as HYBRID.
+
 ## Reproduce
 
 ```

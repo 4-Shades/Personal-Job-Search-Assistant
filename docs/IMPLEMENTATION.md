@@ -630,14 +630,14 @@ Confirm each one at or before the planning of the phase that first depends on it
 |---|---|---|
 | A11 Scenario runner | BDD.md section 14 | 1 (done: JUnit `@Nested`, decision 0001) |
 | Build tool and LTS JDK | TDD.md section 13, SRS 2.6 | 1 (done: Maven, JDK 25, decision 0001) |
-| A1 Rounding, A2 Weight tolerance | BDD.md section 14 | 3 (used in 4) |
-| A3 Retry count | BDD.md section 14 | 3 (used in 14) |
-| A4 URL equality, A5 Possible duplicates | BDD.md section 14 | 3 (used in 12) |
-| A6 Match-strength thresholds | BDD.md section 14 | 3 (used in 15) |
-| A12 Manually added evidence is Verified | BDD.md section 14 | 3 (used in 5) |
-| Embeddings: Ollama or in-process | SRS 4.3 | 3 (used in 15) |
-| Spring Boot or plain Java | SRS 4.3 | 3 (constructor injection works either way) |
-| Is Llama 3.2 3B good enough | SRS 4.3 | 3 (M0 review), revisited in 20 |
+| A1 Rounding, A2 Weight tolerance | BDD.md section 14 | 3 (done: as proposed, decision 0002) |
+| A3 Retry count | BDD.md section 14 | 3 (done: as proposed, decision 0002) |
+| A4 URL equality, A5 Possible duplicates | BDD.md section 14 | 3 (done: as proposed, decision 0002) |
+| A6 Match-strength thresholds | BDD.md section 14 | 3 (done: 0.75 and 0.66, decision 0002; recheck in 15) |
+| A12 Manually added evidence is Verified | BDD.md section 14 | 3 (done: as proposed, decision 0002) |
+| Embeddings: Ollama or in-process | SRS 4.3 | 3 (done: in-process bge-small-en-v1.5, decision 0002) |
+| Spring Boot or plain Java | SRS 4.3 | 3 (done: plain Java, decision 0002) |
+| Is Llama 3.2 3B good enough | SRS 4.3 | 3 (done: yes with prompt v2 and post-processing, decision 0002), revisited in 20 |
 | D1 Reading of SRS-59 export offer | Phase 8 note | 8 |
 | Which operating systems | SRS 4.3 | 20 |
 | Target hardware | SRS 4.3 | 20 (performance runs) |

@@ -1,0 +1,390 @@
+# Known technology names (TechnologyDictionary, R4 in the phase 2 spike results).
+# One name per line. Matching ignores case, punctuation other than + # . and
+# trailing version numbers. Add names freely; keep capabilities such as
+# "REST API design" or "unit testing" out of this list.
+
+# Languages
+Java
+Kotlin
+Scala
+Groovy
+Python
+JavaScript
+TypeScript
+C
+C++
+C#
+F#
+Go
+Golang
+Rust
+Ruby
+PHP
+Perl
+Swift
+Objective-C
+Dart
+R
+MATLAB
+Julia
+Lua
+Elixir
+Erlang
+Haskell
+Clojure
+Visual Basic
+VBA
+COBOL
+Fortran
+Bash
+Shell
+PowerShell
+SQL
+T-SQL
+PL/SQL
+SOQL
+Apex
+HTML
+HTML5
+CSS
+CSS3
+Sass
+SCSS
+Less
+XML
+JSON
+YAML
+GraphQL
+Markdown
+Solidity
+
+# Front end
+React
+React.js
+ReactJS
+React Native
+Angular
+AngularJS
+Vue
+Vue.js
+VueJS
+Nuxt
+Next.js
+Svelte
+SvelteKit
+jQuery
+Bootstrap
+Tailwind
+Tailwind CSS
+Material UI
+Redux
+MobX
+Webpack
+Vite
+Babel
+Storybook
+
+# Back end and frameworks
+Spring
+Spring Boot
+Spring MVC
+Spring Security
+Spring Cloud
+Hibernate
+JPA
+Jakarta EE
+Java EE
+Quarkus
+Micronaut
+Node.js
+Node
+NodeJS
+Express
+Express.js
+NestJS
+Deno
+Django
+Flask
+FastAPI
+Ruby on Rails
+Rails
+Laravel
+Symfony
+CodeIgniter
+.NET
+.NET Core
+ASP.NET
+ASP.NET Core
+ASP.NET MVC
+Entity Framework
+Entity Framework Core
+EF Core
+Blazor
+gRPC
+SOAP
+Prisma
+Sequelize
+TypeORM
+Mongoose
+JWT
+OAuth
+OpenID Connect
+SAML
+Keycloak
+
+# Mobile and desktop
+Android
+iOS
+Jetpack Compose
+SwiftUI
+Flutter
+Xamarin
+Ionic
+Retrofit
+JavaFX
+Swing
+Electron
+
+# Data and databases
+MySQL
+PostgreSQL
+Postgres
+SQL Server
+Microsoft SQL Server
+MS SQL
+Oracle
+Oracle Database
+SQLite
+MariaDB
+MongoDB
+Cassandra
+Redis
+Elasticsearch
+OpenSearch
+DynamoDB
+Firebase
+Firestore
+Supabase
+Neo4j
+H2
+Snowflake
+BigQuery
+Redshift
+Databricks
+Apache Spark
+Spark
+PySpark
+Hadoop
+Hive
+Apache Airflow
+Airflow
+dbt
+Kafka
+Apache Kafka
+RabbitMQ
+NATS
+ActiveMQ
+Apache Flink
+pandas
+NumPy
+SciPy
+scikit-learn
+sklearn
+TensorFlow
+PyTorch
+Keras
+Hugging Face
+LangChain
+OpenCV
+Jupyter
+Jupyter Notebook
+Power BI
+Tableau
+Looker
+Looker Studio
+Excel
+Microsoft Excel
+Google Sheets
+Google Analytics
+SPSS
+SAS
+Stata
+
+# Cloud, DevOps and infrastructure
+AWS
+Amazon Web Services
+EC2
+S3
+Lambda
+AWS Lambda
+IAM
+VPC
+CloudFormation
+Azure
+Microsoft Azure
+Azure Functions
+Azure DevOps
+App Service
+GCP
+Google Cloud
+Google Cloud Platform
+Firebase Hosting
+Heroku
+Vercel
+Netlify
+DigitalOcean
+Docker
+Docker Compose
+Kubernetes
+K8s
+OpenShift
+Helm
+Terraform
+Ansible
+Puppet
+Chef
+Vagrant
+Jenkins
+GitHub Actions
+GitLab CI
+CircleCI
+Travis CI
+Argo CD
+Git
+GitHub
+GitLab
+Bitbucket
+SVN
+Maven
+Gradle
+npm
+Yarn
+Linux
+Ubuntu
+CentOS
+Red Hat
+RHEL
+Unix
+Windows
+Windows Server
+macOS
+Nginx
+Apache
+Apache HTTP Server
+Tomcat
+IIS
+Prometheus
+Grafana
+Datadog
+New Relic
+Splunk
+ELK
+Kibana
+Logstash
+OpenTelemetry
+Zabbix
+Nagios
+PRTG
+cPanel
+SSH
+
+# Networking and security
+TCP/IP
+DNS
+DHCP
+HTTP
+HTTPS
+TLS
+SSL
+VPN
+VLAN
+OSPF
+BGP
+EIGRP
+MPLS
+Cisco
+Juniper
+Fortinet
+FortiGate
+Palo Alto
+pfSense
+Wireshark
+Active Directory
+Azure AD
+Entra ID
+LDAP
+Microsoft Sentinel
+Sentinel
+CrowdStrike
+Nessus
+Burp Suite
+Metasploit
+Nmap
+MITRE ATT&CK
+SIEM
+
+# Testing
+JUnit
+TestNG
+Mockito
+Selenium
+Selenium WebDriver
+Cypress
+Playwright
+Puppeteer
+Jest
+Mocha
+Chai
+Vitest
+pytest
+Postman
+JMeter
+Gatling
+k6
+Cucumber
+Appium
+TestFX
+SonarQube
+
+# Tools and platforms
+Jira
+Confluence
+Trello
+Asana
+Notion
+Slack
+Microsoft Teams
+Microsoft 365
+Office 365
+M365
+Google Workspace
+SharePoint
+Visio
+Microsoft Visio
+Figma
+Sketch
+Adobe XD
+Adobe Illustrator
+Illustrator
+Adobe Photoshop
+Photoshop
+InVision
+Salesforce
+Salesforce DX
+SFDX
+Lightning Web Components
+LWC
+Sales Cloud
+Service Cloud
+SAP
+SAP ABAP
+ServiceNow
+HubSpot
+Zendesk
+WordPress
+Shopify
+Magento
+Drupal
+Docusaurus
+Unity
+Unreal Engine

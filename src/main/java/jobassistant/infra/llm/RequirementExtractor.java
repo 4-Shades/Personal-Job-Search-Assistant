@@ -51,6 +51,11 @@ public final class RequirementExtractor {
 
     /** An extractor that talks to the Ollama server described by {@code settings}. */
     public static RequirementExtractor forOllama(OllamaSettings settings) {
+        return forOllama(settings, ExtractionPrompt.load());
+    }
+
+    /** As {@link #forOllama(OllamaSettings)}, with a given prompt version. */
+    public static RequirementExtractor forOllama(OllamaSettings settings, ExtractionPrompt prompt) {
         ChatModel model = OllamaChatModel.builder()
                 .baseUrl(settings.baseUrl())
                 .modelName(settings.modelName())
@@ -62,7 +67,7 @@ public final class RequirementExtractor {
                 .logRequests(false)
                 .logResponses(false)
                 .build();
-        return new RequirementExtractor(model, ExtractionPrompt.load());
+        return new RequirementExtractor(model, prompt);
     }
 
     public ExtractionPrompt prompt() {

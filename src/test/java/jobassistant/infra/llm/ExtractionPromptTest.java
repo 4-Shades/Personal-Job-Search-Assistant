@@ -52,6 +52,29 @@ class ExtractionPromptTest {
     }
 
     @Test
+    @DisplayName("the current version is v2, and older versions can still be loaded for comparison")
+    void versions() {
+        assertThat(prompt.version()).isEqualTo("v2");
+        assertThat(ExtractionPrompt.load("v0").version()).isEqualTo("v0");
+        assertThat(ExtractionPrompt.load("v1").version()).isEqualTo("v1");
+    }
+
+    @Test
+    @Tag("SRS-32")
+    @DisplayName("tells the model to add nothing that is not in the description")
+    void addsNothing() {
+        assertThat(prompt.system()).contains("Never add an item that is not written in the description");
+    }
+
+    @Test
+    @DisplayName("an unknown version is refused")
+    void unknownVersion() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> ExtractionPrompt.load("v99"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("v99");
+    }
+
+    @Test
     @Tag("SRS-21")
     @DisplayName("requires every field and allows no others")
     void schemaRequiresEveryField() {
