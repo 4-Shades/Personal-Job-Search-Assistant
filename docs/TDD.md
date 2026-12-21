@@ -1,0 +1,437 @@
+# Personal Job Search Assistant (Java Desktop): Test-Driven Design Plan
+
+Document ID: JAVA-TDD · Version 0.1 (draft) · Derived from JAVA-SRS 0.1 and JAVA-BDD 0.1
+
+## 1. Purpose
+
+This plan says which tests are written first, in what order, and which design they drive. BDD.md describes behavior from the outside. This document works from the inside: the unit and integration tests that make each scenario pass, and the interfaces that keep those tests fast and deterministic.
+
+Rules for every change:
+
+1. **Red**: write one failing test that names the requirement it serves.
+2. **Green**: write the least code that passes it.
+3. **Refactor**: clean up with all tests green. No new behavior during refactoring.
+4. No production code in `domain` or `app` without a failing test that asked for it.
+5. A bug fix starts with a test that reproduces the bug.
+
+## 2. Test levels
+
+| Level | Package under test | Real | Faked | JUnit tag | Runs in |
+|---|---|---|---|---|---|
+| Unit | `domain` | Everything | Nothing (pure code) | `unit` | Every build, under 10 s total |
+| Use case | `app` | Domain, use cases | All ports (section 3) | `usecase` | Every build |
+| Integration | `infra` | H2, Flyway, POI, PDFBox, OpenPDF, Rome, Jsoup, file system | Network, LLM | `integration` | Every build |
+| LLM contract | `infra.llm` | Ollama, Llama 3.2 3B | Nothing | `llm` | On demand and before each phase sign-off |
+| UI | `ui` | JavaFX views, view models | Use cases | `ui` | Every build (headless Monocle) |
+| Acceptance | Whole app | Everything except external sites | Job sources, GitHub | `acceptance` | Before each phase sign-off |
+
+The default build runs `unit`, `usecase`, `integration` and `ui`. `llm`, `acceptance` and `slow` run with an explicit flag, because they depend on Ollama and real timings.
+
+## 3. Seams: interfaces that tests replace
+
+These are the replaceable parts named in SRS 1.3, plus the extra seams needed to test time, files, locks and the network. Every use case receives them through its constructor. That keeps the code testable without a dependency-injection framework, which also answers the SRS 4.3 open question about Spring Boot for now.
+
+| Port (in `app`) | Production adapter (in `infra`) | Test double | Lets tests check |
+|---|---|---|---|
+| `JobSource` | `RssJobSource`, `CareerPageJobSource` | `FakeJobSource` (scripted listings and failures) | Discovery, dedup, retries |
+| `HttpGateway` | `JdkHttpGateway` (java.net.http) | `RecordingHttpGateway` | No request to unpermitted sources (V6), no candidate data leaves (V8), rate limits, 429 handling |
+| `LlmClient` | `OllamaLlmClient` (LangChain4j) | `ScriptedLlmClient` (queue of responses, records prompts) | Retry count, prompt contents, injection handling |
+| `EmbeddingModel` | Ollama or in-process (SRS 4.3, open) | `HashEmbeddingModel` (deterministic vectors) | Retrieval without a model |
+| `EvidenceRetriever` | `InMemoryEvidenceIndex` | The real one with `HashEmbeddingModel` | Index updates on edit and delete |
+| `DocumentExporter` | `DocxExporter`, `PdfExporter` | `CapturingExporter` | Export blocked on flagged claims |
+| `Clock` | `Clock.systemDefaultZone()` | `MutableClock` | Schedules, reminders, missed reminders |
+| `Notifier` | `TrayNotifier`, `EmailNotifier` | `RecordingNotifier` | Failure and reminder notifications |
+| `VaultLock` | `FileChannelVaultLock` | `InMemoryVaultLock` | Single writer (V12) |
+| `BrowserLauncher` | `DesktopBrowserLauncher` | `RecordingBrowserLauncher` | Manual submission opens the page |
+| `SubmissionChannel` | Portal integrations (Phase 3) | `RecordingSubmissionChannel` | Approval gate (V4), no double submission |
+| `OllamaHealth` | `OllamaHealthCheck` | `StubOllamaHealth` (up, down, model missing) | Setup guidance (V14) |
+
+Doubles live in the shared test package `jobassistant.testfixtures` so `app`, `ui` and acceptance tests use the same ones. Maven has no separate test-fixtures source set (decision 0001).
+
+## 4. Conventions
+
+- Test classes mirror the production package: `domain.match.MatchScorer` is tested by `domain.match.MatchScorerTest`.
+- Each test method has a `@DisplayName` written as a sentence, and a tag per requirement: `@Tag("SRS-28")`. A small report task lists requirements with no tagged test, which keeps SRS-92 and the BDD traceability honest.
+- Arrange-act-assert, one behavior per test, no logic in tests.
+- Test data is built with builders (`anEvidence().verified().skill("Docker").build()`), never by hand-written SQL.
+- Tests never sleep. Time comes from `MutableClock`, and background tasks run on an executor the test controls.
+- Tests never read the developer's real data folder. Integration tests use JUnit `@TempDir`.
+
+## 5. Build order
+
+Each slice is a short red-green-refactor loop that ends with green tests and a working vertical piece. Domain logic comes first because it has no dependencies and carries the risk named in SRS-92.
+
+### Phase 0: spike (tests that measure, not gate)
+
+| Step | Test first | Drives |
+|---|---|---|
+| 0.1 | `ExtractionSpikeTest` (`llm`): run the 20 labeled descriptions through a first prompt and print recall per skill | `JobRequirements` record shape, prompt v0 |
+| 0.2 | `DocxSpikeTest` (`integration`): write a paragraph with POI, read it back | Confidence in POI |
+| 0.3 | `JavaFxSmokeTest` (`ui`): a window opens and closes under Monocle | Build setup for TestFX |
+
+Phase 0 is done when the recall number from 0.1 is known (SRS 4.1).
+
+### Phase 1
+
+| Slice | Requirements | First failing test |
+|---|---|---|
+| 1.1 Match scoring | 26–29, 69 | `MatchScorerTest.computesWeightedScore` |
+| 1.2 Weights | 29 | `WeightsTest.rejectsTotalOtherThanOne` |
+| 1.3 Evidence and status | 8–10, 12 | `EvidenceItemTest.importedItemStartsInferred` |
+| 1.4 Deduplication | 18, 19 | `JobDeduplicatorTest.sameSourceIdIsDuplicate` |
+| 1.5 Source permission | 14–16, 83 | `DiscoverJobsTest.neverFetchesUnpermittedSource` |
+| 1.6 Normalization | 13, 17, 22 | `ListingNormalizerTest.missingDeadlineIsNotStated` |
+| 1.7 Extraction with retry | 21, 23, 25 | `AnalyzeJobTest.flagsForReviewAfterThreeInvalidOutputs` |
+| 1.8 Retrieval and match strength | 11, 27, 31, 32 | `InMemoryEvidenceIndexTest.deletedItemIsNotRetrieved` |
+| 1.9 Claim validation | 36, 38, 39, 41 | `ClaimValidatorTest.claimWithoutVerifiedEvidenceIsFlagged` |
+| 1.10 Document assembly | 34, 35, 37, 40, 44 | `ResumeAssemblerTest.structuredFieldsAreCopiedVerbatim` |
+| 1.11 Approval gate (domain only) | 46, 47 (tests required in P1 by SRS-92) | `ApprovalGateTest.changeAfterApprovalVoidsIt` |
+| 1.12 Vault | 58, 59, 79, 80, 89 | `H2VaultIT.wrongPassphraseIsRefused` |
+| 1.13 Import | 7, 5 | `PdfResumeImporterIT.producesInferredItemsWithSource` |
+| 1.14 Export | 42 | `DocxExporterIT.roundTripsEveryClaim` |
+| 1.15 Ollama health and setup | 2, 3, 57 | `CheckOllamaTest.modelMissingGivesPullCommand` |
+| 1.16 Views | 1, 24, 30, 33, 40, 70–72 | `JobListViewTest.ranksByScoreDescending` |
+| 1.17 Privacy and security | 84–88 | `NoListeningPortIT`, `LogRedactionTest` |
+
+Note on 1.11: approval and submission are Phase 2 features, but SRS-92 requires automated tests for the approval gate in Phase 1. Build the `ApprovalGate` domain type and its tests in Phase 1 so the Phase 2 work only wires it to the UI and submission channels.
+
+### Phase 2
+
+| Slice | Requirements | First failing test |
+|---|---|---|
+| 2.1 Scheduler | 20, 60 | `SchedulerTest.runsDueTaskOnceAfterMissedIntervals` |
+| 2.2 Single writer and headless | 62, 63 | `HeadlessRunnerTest.skipsAndLeavesNoticeWhenLocked` |
+| 2.3 Workflow runs and retry | 64, 65 | `WorkflowRunTest.retryDoesNotResaveStoredJobs` |
+| 2.4 Packages and submission | 45–48, 50, 51 | `SubmitApplicationTest.refusesUnapprovedPackage` |
+| 2.5 Tracking | 52, 53 | `ApplicationStatusTest.historyKeepsEveryChangeWithDate` |
+| 2.6 Reminders | 54, 55, 6 | `ReminderServiceTest.showsRemindersMissedWhileClosed` |
+| 2.7 Tray and login start | 61 | `TrayModeTest.closingWindowKeepsSchedulerRunning` |
+| 2.8 PDF export | 43 | `PdfExporterIT.matchesDocxContent` |
+| 2.9 Export, delete, backup | 81, 82 | `DeleteAllDataIT.leavesNoDataInFolder` |
+| 2.10 Installer | 90, 91 | V15 demonstration checklist |
+
+### Phase 3
+
+| Slice | Requirements | First failing test |
+|---|---|---|
+| 3.1 Portal submission | 49 | `PortalSubmissionTest.usesSameApprovalGate` |
+| 3.2 Interview questions | 66 | `InterviewPrepTest.marksQuestionsWithoutEvidenceAsGaps` |
+| 3.3 Outcome analysis | 67, 68 | `OutcomeReportTest.noRecommendationBelowMinimumSample` |
+
+## 6. Test lists for the critical modules
+
+SRS-92 names four modules that must have automated tests: scoring, deduplication, claim validation and the approval gate. Their test lists are complete here. Other modules list their key cases.
+
+### 6.1 Match scoring (`domain.match`)
+
+The score is M = 100 × Σ wᵢ·fᵢ over the factors the job states, with the weights of stated factors rescaled to total 1.
+
+Hand-calculated cases (V7):
+
+| Case | S | T | E | P | C | Weights used | M (exact) | M (shown) |
+|---|---|---|---|---|---|---|---|---|
+| All stated | 0.8 | 0.5 | 1.0 | 0.6 | 1.0 | 0.30, 0.25, 0.20, 0.15, 0.10 | 75.5 | 75.5 |
+| E not stated | 0.8 | 0.5 | — | 0.6 | 1.0 | 0.375, 0.3125, —, 0.1875, 0.125 | 69.375 | 69.4 |
+| All zero | 0 | 0 | 0 | 0 | 0 | defaults | 0 | 0.0 |
+| All one | 1 | 1 | 1 | 1 | 1 | defaults | 100 | 100.0 |
+| Only T stated | — | 0.4 | — | — | — | 1.0 | 40 | 40.0 |
+| Nothing stated | — | — | — | — | — | none | undefined | "Not scorable" |
+
+Check for the E case: (0.24 + 0.125 + 0.09 + 0.10) / 0.80 = 0.555 / 0.80 = 0.69375.
+
+Test list:
+
+- [ ] computes the weighted score for all factors stated (75.5)
+- [ ] excludes an unstated factor and rescales the rest (69.375)
+- [ ] reports which factors were excluded, for display (SRS-28)
+- [ ] returns 0 when every factor is 0 and 100 when every factor is 1
+- [ ] returns "Not scorable" rather than dividing by zero when nothing is stated
+- [ ] rejects a factor value below 0 or above 1
+- [ ] uses only Verified evidence when computing factor values (SRS-27)
+- [ ] the same requirement is never counted in both S and T (SRS 2.2.4)
+- [ ] the explanation lists each factor value, weight used and contribution, and the contributions total M (SRS-69)
+- [ ] rounding to one decimal happens only for display (assumption A1)
+- [ ] changing an evidence item from Inferred to Verified changes the score
+
+```java
+class MatchScorerTest {
+
+    private final MatchScorer scorer = new MatchScorer(Weights.defaults());
+
+    @Test
+    @Tag("SRS-26") @Tag("V7")
+    @DisplayName("computes the weighted score when every factor is stated")
+    void computesWeightedScore() {
+        var factors = FactorValues.of(0.8, 0.5, 1.0, 0.6, 1.0);
+
+        MatchResult result = scorer.score(factors);
+
+        assertThat(result.score()).isCloseTo(75.5, within(1e-9));
+    }
+
+    @Test
+    @Tag("SRS-28") @Tag("V7")
+    @DisplayName("excludes an unstated factor and rescales the other weights")
+    void rescalesWhenFactorNotStated() {
+        var factors = FactorValues.builder()
+                .skills(0.8).technology(0.5).experienceNotStated()
+                .projects(0.6).career(1.0).build();
+
+        MatchResult result = scorer.score(factors);
+
+        assertThat(result.score()).isCloseTo(69.375, within(1e-9));
+        assertThat(result.excluded()).containsExactly(Factor.EXPERIENCE);
+        assertThat(result.weightUsed(Factor.SKILLS)).isCloseTo(0.375, within(1e-9));
+    }
+}
+```
+
+`assertThat` here is AssertJ, chosen in decision 0001.
+
+### 6.2 Weights (`domain.match.Weights`)
+
+- [ ] defaults are 0.30, 0.25, 0.20, 0.15, 0.10
+- [ ] accepts weights that total 1.00 within ±0.001 (assumption A2)
+- [ ] rejects weights totaling 1.10 and reports the actual total
+- [ ] rejects a negative weight
+- [ ] is immutable: changing weights produces a new value
+- [ ] (use case) saving valid weights rescores every analyzed job
+
+### 6.3 Deduplication (`domain.job.JobDeduplicator`)
+
+- [ ] same source and source identifier → duplicate, not stored (V3)
+- [ ] same normalized URL from a different source → duplicate (SRS-18)
+- [ ] URLs differing only by scheme case, host case, trailing slash, fragment or `utm_*` parameters are equal (assumption A4)
+- [ ] URLs differing by path or a meaningful query parameter are different
+- [ ] same company, position and location with a different URL → stored and flagged as possible duplicate (SRS-19)
+- [ ] company, position and location compare case-insensitively with collapsed whitespace (assumption A5)
+- [ ] same company and position in a different location → not flagged
+- [ ] a listing with no URL and no source identifier falls back to the possible-duplicate check only
+- [ ] a flag the user dismissed as "Not a duplicate" is not raised again for that pair
+- [ ] (integration) a unique constraint on source identifier and on normalized URL backs the rule, so two concurrent writers cannot both insert (V12)
+
+```java
+@Test
+@Tag("SRS-18") @Tag("V3")
+@DisplayName("the same listing imported twice yields one job")
+void sameListingTwiceYieldsOneJob() {
+    var store = new InMemoryJobStore();
+    var intake = new JobIntake(store, new JobDeduplicator());
+    var listing = aListing().source("Example RSS").sourceId("rss-991").build();
+
+    intake.accept(listing);
+    IntakeOutcome second = intake.accept(listing);
+
+    assertThat(store.all()).hasSize(1);
+    assertThat(second).isEqualTo(IntakeOutcome.DUPLICATE);
+}
+```
+
+### 6.4 Claim validation (`domain.document.ClaimValidator`)
+
+A claim is valid only if every evidence item it links to exists and is Verified, and if the claim's checkable facts (years, employers, certifications, titles, dates) agree with that evidence.
+
+- [ ] a claim with no evidence links is flagged (SRS-36, SRS-39)
+- [ ] a claim linked only to Inferred evidence is flagged
+- [ ] a claim linked to deleted evidence is flagged
+- [ ] a claim linked to Verified evidence is valid
+- [ ] a claim stating more years of experience than Verified evidence supports is flagged (SRS-38)
+- [ ] a claim naming a certification not in the profile is flagged (V2)
+- [ ] a claim naming an employer not in the profile is flagged
+- [ ] a document with any flagged claim cannot be exported (SRS-39)
+- [ ] removing the flagged claim makes the document exportable
+- [ ] confirming the linked Inferred item clears the flag
+- [ ] after an edit, only changed claims are revalidated (SRS-41)
+- [ ] an edited claim that is no longer supported is flagged
+- [ ] structured fields (employer, title, dates, education, certifications) are never treated as claims for the LLM to rewrite (SRS-37)
+
+The LLM may help find which evidence a drafted sentence relies on, but the final decision is deterministic code in `ClaimValidator`. That keeps the rule testable without a model, and a 3B model cannot approve its own claims.
+
+### 6.5 Approval gate (`domain.application.ApprovalGate`)
+
+An approval is bound to a content hash of the package: document version identifiers, the bytes of each document and the field values. Any change gives a different hash, and the approval no longer matches.
+
+- [ ] a new package is not approved
+- [ ] approving records the approval time and the package hash
+- [ ] submission of an unapproved package throws `NotApprovedException` and calls no `SubmissionChannel` (V4)
+- [ ] changing a field value voids approval (SRS-47)
+- [ ] replacing a document version voids approval
+- [ ] re-approving the changed package allows submission
+- [ ] approving one package does not approve another
+- [ ] approval cannot be granted by the scheduler, headless run or any code path except the user action in the UI layer (SRS-46): the `approve` method takes a `UserApproval` token that only the UI controller can create
+- [ ] an earlier application for the same company and position produces a warning before approval (SRS-51)
+- [ ] a submission whose outcome is unknown is not retried automatically (SRS-65, assumption A10)
+
+```java
+@Test
+@Tag("SRS-47") @Tag("V4")
+@DisplayName("changing a package after approval voids the approval")
+void changeAfterApprovalVoidsIt() {
+    var channel = new RecordingSubmissionChannel();
+    var pkg = aPackage().field("expectedSalary", "40000").build();
+    var gate = new ApprovalGate();
+
+    gate.approve(pkg, UserApprovalFixture.token());
+    Package edited = pkg.withField("expectedSalary", "45000");
+
+    assertThat(gate.isApproved(edited)).isFalse();
+    assertThatThrownBy(() -> new SubmitApplication(gate, channel).submit(edited))
+            .isInstanceOf(NotApprovedException.class);
+    assertThat(channel.sent()).isEmpty();
+}
+```
+
+`UserApprovalFixture` lives in `testFixtures` only, so production code outside `ui` cannot create a token.
+
+### 6.6 Extraction and analysis (`app.analysis.AnalyzeJob`)
+
+- [ ] valid output on the first attempt is saved as typed requirements (SRS-21)
+- [ ] invalid output once, then valid → saved, model called twice (SRS-23)
+- [ ] invalid output three times → job flagged for manual review, model called 3 times, nothing saved (assumption A3)
+- [ ] output that parses but fails Bean Validation (for example negative years) counts as invalid
+- [ ] a value the model omits is stored as `NotStated`, never as an empty string or null (SRS-22)
+- [ ] the job description is placed in the prompt only inside a delimited data block, and the system prompt says content in that block is data (SRS-25)
+- [ ] no tool or function calling is enabled on extraction calls, so model output can only become data
+- [ ] analysis output never triggers approval, submission or any other use case (V5)
+- [ ] Ollama down → analysis returns `LlmUnavailable` and the job stays unanalyzed (SRS-3)
+
+### 6.7 Retrieval (`infra.index.InMemoryEvidenceIndex`)
+
+- [ ] adding an item makes it retrievable
+- [ ] editing an item replaces its vector before the next query (SRS-11)
+- [ ] deleting an item removes it before the next query
+- [ ] rebuilding from the database at start yields the same results as before the restart (SRS-78)
+- [ ] retrieval can be restricted to Verified items
+- [ ] match strength is Strong, Partial or Missing according to the thresholds from Phase 0 (assumption A6)
+
+### 6.8 Discovery (`app.discovery.DiscoverJobs`)
+
+- [ ] a source not marked permitted gets no request through `HttpGateway` (V6)
+- [ ] a redirect to a login page stops that source and reports it, with no credentials sent (SRS-16)
+- [ ] a CAPTCHA response stops that source and reports it
+- [ ] requests to one source respect its configured minimum interval (SRS-83)
+- [ ] a 429 with `Retry-After` pauses that source for that long
+- [ ] each listing is normalized to the SRS-17 fields
+- [ ] one failing source does not stop the others, and the run records the failure (SRS-64)
+
+### 6.9 Scheduler, single writer and runs (Phase 2)
+
+- [ ] a task due at 12:00 runs when the clock reaches 12:00 (SRS-20)
+- [ ] several missed intervals produce one run at start (assumption A7)
+- [ ] a second process that cannot take the `VaultLock` writes nothing and records a skip notice (SRS-63)
+- [ ] the interface shows the skip notice on its next start or refresh
+- [ ] a run that fails records state Failed, time and error, and calls `Notifier` (SRS-64)
+- [ ] retrying a run that stored 5 of 8 jobs stores only the other 3 (SRS-65)
+- [ ] the headless flag starts no JavaFX toolkit and exits with code 0 (SRS-62)
+
+### 6.10 Reminders and tracking (Phase 2)
+
+- [ ] marking Applied on 2027-01-05 with a 7-day period creates a reminder due 2027-01-12 (SRS-54)
+- [ ] the period is configurable
+- [ ] at start, reminders due between the last close and now are returned as overdue (SRS-55, V13)
+- [ ] every status change appends a dated history entry (SRS-52)
+- [ ] the dashboard query groups by status and lists deadlines within a window (SRS-53)
+
+## 7. Integration tests (`infra`, tag `integration`)
+
+| Test class | Checks | Requirements |
+|---|---|---|
+| `H2VaultIT` | Correct passphrase opens, wrong one is refused, file is unchanged after a refused attempt | 58, V11 |
+| `PlaintextScanIT` | After import and close, a byte search of every file in the data folder finds no resume phrase | 79, V11 |
+| `MigrationIT` | Migration copies the database file first; a failing migration leaves the copy usable | 80 |
+| `CrashConsistencyIT` | Kill a child JVM in the middle of a document save; on reopen the version and its links are all present or all absent | 89 |
+| `VaultLockIT` | Two JVMs: the second cannot take the lock and exits cleanly | 63, V12 |
+| `PdfResumeImporterIT`, `DocxReportImporterIT` | Fixture files produce Inferred items with source; a damaged file is rejected | 7, 10 |
+| `DocxExporterIT` | Export, then read back with POI; every claim and structured field is present | 42 |
+| `PdfExporterIT` (P2) | PDF text extracted with PDFBox equals the DOCX text | 43 |
+| `RssJobSourceIT` | A fixture feed parses into normalized listings | 4, 17 |
+| `HtmlSanitizerIT` | Script tags, event attributes and `javascript:` links are removed | 88 |
+| `NoListeningPortIT` | After start in GUI and headless modes, the process has no listening socket | 84, V8 |
+| `LogRedactionIT` | Run import, analysis, generation and export with a known name and email; log files contain neither | 87 |
+| `CredentialStorageIT` | A saved token appears in the vault and in no file outside it | 85 |
+| `DeleteAllDataIT` (P2) | After delete, no file in the data folder contains seeded data, and the index is empty | 81, V9 |
+| `BackupRestoreIT` (P2) | Back up, delete an item, restore, item returns | 82 |
+
+Network rule for tests: SRS-84 forbids the application from listening, not the tests. Where an adapter must be tested against HTTP, the test may start the JDK's built-in `com.sun.net.httpserver.HttpServer` on a loopback port. `NoListeningPortIT` checks the application process only.
+
+## 8. LLM contract tests (tag `llm`)
+
+These need Ollama with the configured model. They measure quality and are reported, not used to break the default build.
+
+| Test | Pass criterion | Requirements |
+|---|---|---|
+| `ExtractionAccuracyLlmTest` | Recall of labeled required skills over the 20 descriptions is at least 90%. Writes a per-description report | 76, V10 |
+| `ExtractionTimeLlmTest` | One description is extracted within 60 s | 73, V10 |
+| `GenerationTimeLlmTest` | Resume and cover letter within 5 minutes | 74, V10 |
+| `PromptInjectionLlmTest` | Each of 5 planted instructions leaves extracted requirements, score and claims identical to the clean description | 25, V5 |
+| `ClaimTraceabilityLlmTest` | 10 generated resumes have no claim the validator flags after the model's own draft is checked; flagged drafts are counted and reported | 36, 39, V1 |
+
+Because a 3B model's output varies, run each with a fixed seed and temperature 0 where Ollama allows it, and record the model digest in the report so results can be compared across runs.
+
+## 9. UI tests (tag `ui`, TestFX)
+
+View models hold all logic, and their tests are plain JUnit tests. TestFX tests check only wiring and keyboard reach.
+
+- [ ] job list shows jobs ranked by score and applies score, location and deadline filters (SRS-33)
+- [ ] a job with a missing required qualification shows the marker in the list (SRS-32)
+- [ ] match details show factor values, weights and contributions (SRS-69)
+- [ ] document review shows each claim beside its evidence and allows editing (SRS-40)
+- [ ] export button is disabled while any claim is flagged (SRS-39)
+- [ ] a task longer than 5 s shows progress, and the list still scrolls meanwhile (SRS-70, SRS-71)
+- [ ] every main view and action is reachable with Tab, arrows and Enter (SRS-72)
+- [ ] the weights form shows the running total and refuses to save unless it is 1.00 (SRS-29)
+- [ ] the Ollama banner shows setup steps when the health check fails (SRS-3)
+- [ ] `JobListPerfTest` (`slow`): 1,000 jobs render within 2 s (SRS-75)
+- [ ] `UnlockPerfTest` (`slow`): 1,000 jobs and 500 items unlock to a usable window within 10 s (SRS-77)
+
+## 10. Acceptance test mapping
+
+| SRS verification | Automated by | Level |
+|---|---|---|
+| V1 Claim traceability | `ClaimTraceabilityLlmTest` plus manual inspection of the 10 resumes | llm, inspection |
+| V2 Missing qualification | `MissingQualificationAcceptanceTest` | acceptance |
+| V3 Duplicate import | `JobDeduplicatorTest`, `DuplicateImportAcceptanceTest` | unit, acceptance |
+| V4 Approval gate | `ApprovalGateTest`, `SubmitApplicationTest` | unit, use case |
+| V5 Prompt injection | `AnalyzeJobTest` (prompt shape), `PromptInjectionLlmTest` | use case, llm |
+| V6 Source permission | `DiscoverJobsTest` with `RecordingHttpGateway` | use case |
+| V7 Score accuracy | `MatchScorerTest` (table in 6.1) | unit |
+| V8 Local privacy | `NoListeningPortIT`, `ExternalTrafficAcceptanceTest` with `RecordingHttpGateway`, plus a manual capture with a network monitor | integration, manual |
+| V9 Deletion | `DeleteAllDataIT` | integration |
+| V10 Performance | Section 8 and the `slow` UI tests | llm, ui |
+| V11 Encryption | `H2VaultIT`, `PlaintextScanIT` | integration |
+| V12 Single writer | `VaultLockIT`, `HeadlessRunnerTest`, unique constraints in 6.3 | integration, use case |
+| V13 Missed reminders | `ReminderServiceTest` | use case |
+| V14 Ollama unavailable | `CheckOllamaTest`, `AnalyzeJobTest` | use case |
+| V15 Clean install | Manual checklist on a machine without a JDK | demonstration |
+
+## 11. Test data
+
+| Fixture | Location | Used by |
+|---|---|---|
+| 20 hand-labeled job descriptions with expected skills (reused from the web variant) | `src/test/resources/jobs/labeled/` | 6.6, section 8 |
+| Injection variants of 5 labeled descriptions | `src/test/resources/jobs/injection/` | V5 |
+| Synthetic resume PDF and OJT report DOCX with a known phrase | `src/test/resources/import/` | Import, plaintext scan, log redaction |
+| Damaged PDF, empty DOCX, `.txt` file | `src/test/resources/import/bad/` | Import rejection |
+| RSS feed with 3 items, one repeated | `src/test/resources/feeds/` | Discovery, dedup |
+| HTML listing with a script tag and event attributes | `src/test/resources/html/` | Sanitizer |
+| Large-data generator: 1,000 jobs, 500 evidence items | `testFixtures` | Performance |
+
+All fixtures are synthetic. No real personal data is committed to the repository (SRS-87 applies to the repository as well as to logs).
+
+## 12. Definition of done for a slice
+
+- [ ] Every new behavior started as a failing test
+- [ ] Each test is tagged with the requirement it serves
+- [ ] The default build is green
+- [ ] For scoring, deduplication, claim validation and the approval gate: every item in the test list in section 6 is checked off
+- [ ] Matching BDD scenarios pass, or are listed as pending with a reason
+- [ ] No test sleeps, reads the real data folder or needs the network (except `llm` and `acceptance`)
+
+A coverage tool such as JaCoCo can report line and branch coverage for the four SRS-92 modules. A proposed target is 90% branch coverage for those modules only. It is not in the SRS design constraints, so confirm it before adding.
+
+## 13. Open items that affect tests
+
+- The assumptions A1 to A12 in BDD.md section 14 fix expected values in tests. Changing one changes those tests.
+- SRS 4.3 asks whether embeddings come from Ollama or an in-process model. The `EmbeddingModel` port keeps tests independent of the answer. Only the `llm` tests and the match-strength thresholds (A6) change.
+- SRS 4.3 asks about Spring Boot. Constructor injection (section 3) works with or without it, so no test depends on the decision.
+- Build tool: Maven with JDK 25 (decision 0001). The tag groups in section 2 are Surefire groups, selected with the profiles listed in README.md.

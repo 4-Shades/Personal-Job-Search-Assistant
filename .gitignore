@@ -1,0 +1,23 @@
+# Build output
+target/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Local data and secrets: never commit a vault, exports or credentials (SRS-85, SRS-87)
+*.mv.db
+*.trace.db
+*.lock.db
+data/
+exports/
+*.env
+.env*

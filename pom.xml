@@ -1,0 +1,223 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>jobassistant</groupId>
+    <artifactId>personal-job-search-assistant</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+    <name>Personal Job Search Assistant (Java Desktop)</name>
+    <description>Single-user desktop job search assistant. See docs/ for JAVA-SRS, BDD, TDD and the implementation guide.</description>
+
+    <properties>
+        <!-- JDK fixed at project start (SRS 2.6): current LTS. See docs/decisions/0001-build-and-test-stack.md -->
+        <java.release>25</java.release>
+        <maven.compiler.release>${java.release}</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <main.class>jobassistant.Launcher</main.class>
+
+        <!-- Library versions -->
+        <javafx.version>25.0.1</javafx.version>
+        <junit.version>5.13.4</junit.version>
+        <assertj.version>3.27.3</assertj.version>
+        <testfx.version>4.0.18</testfx.version>
+        <monocle.version>21.0.2</monocle.version>
+
+        <!-- Plugin versions -->
+        <compiler.plugin.version>3.14.0</compiler.plugin.version>
+        <surefire.plugin.version>3.5.3</surefire.plugin.version>
+        <enforcer.plugin.version>3.5.0</enforcer.plugin.version>
+        <javafx.plugin.version>0.0.8</javafx.plugin.version>
+
+        <!--
+            Test groups (TDD.md section 2). The default build runs unit, usecase,
+            integration and ui tests. Profiles below select the others.
+        -->
+        <test.groups></test.groups>
+        <test.excludedGroups>llm,acceptance,slow,report</test.excludedGroups>
+
+        <!-- JDK 24+ warns when JavaFX loads native code from the class path -->
+        <jvm.flags>--enable-native-access=ALL-UNNAMED</jvm.flags>
+        <test.jvm.flags></test.jvm.flags>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>${junit.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <!-- User interface (SRS 2.6) -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+            <version>${javafx.version}</version>
+        </dependency>
+
+        <!-- Tests (SRS 2.6: JUnit 5 and TestFX; AssertJ per decision D3) -->
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <!-- Used by the traceability report to discover tests and their tags -->
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.assertj</groupId>
+            <artifactId>assertj-core</artifactId>
+            <version>${assertj.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testfx</groupId>
+            <artifactId>testfx-junit5</artifactId>
+            <version>${testfx.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>${enforcer.plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>enforce-toolchain</id>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireJavaVersion>
+                                    <version>[${java.release},)</version>
+                                    <message>This project needs JDK ${java.release} or later. Set JAVA_HOME to a JDK ${java.release} installation.</message>
+                                </requireJavaVersion>
+                                <requireMavenVersion>
+                                    <version>[3.9,)</version>
+                                </requireMavenVersion>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>${compiler.plugin.version}</version>
+                <configuration>
+                    <release>${java.release}</release>
+                    <compilerArgs>
+                        <arg>-Xlint:all</arg>
+                    </compilerArgs>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>${surefire.plugin.version}</version>
+                <configuration>
+                    <groups>${test.groups}</groups>
+                    <excludedGroups>${test.excludedGroups}</excludedGroups>
+                    <argLine>${jvm.flags} ${test.jvm.flags}</argLine>
+                </configuration>
+            </plugin>
+
+            <plugin>
+                <!-- mvn javafx:run starts the application -->
+                <groupId>org.openjfx</groupId>
+                <artifactId>javafx-maven-plugin</artifactId>
+                <version>${javafx.plugin.version}</version>
+                <configuration>
+                    <mainClass>${main.class}</mainClass>
+                    <options>
+                        <option>${jvm.flags}</option>
+                    </options>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!-- mvn test -Pllm : needs Ollama with the configured model (TDD.md section 8) -->
+        <profile>
+            <id>llm</id>
+            <properties>
+                <test.groups>llm</test.groups>
+                <test.excludedGroups>none</test.excludedGroups>
+            </properties>
+        </profile>
+
+        <!-- mvn test -Pacceptance : whole-application acceptance tests (TDD.md section 10) -->
+        <profile>
+            <id>acceptance</id>
+            <properties>
+                <test.groups>acceptance</test.groups>
+                <test.excludedGroups>none</test.excludedGroups>
+            </properties>
+        </profile>
+
+        <!-- mvn test -Pslow : performance tests with real timings -->
+        <profile>
+            <id>slow</id>
+            <properties>
+                <test.groups>slow</test.groups>
+                <test.excludedGroups>none</test.excludedGroups>
+            </properties>
+        </profile>
+
+        <!-- mvn test -Ptraceability : lists JAVA-SRS requirements with no tagged test -->
+        <profile>
+            <id>traceability</id>
+            <properties>
+                <test.groups>report</test.groups>
+                <test.excludedGroups>none</test.excludedGroups>
+            </properties>
+        </profile>
+
+        <!-- mvn test -Pall : every test group -->
+        <profile>
+            <id>all</id>
+            <properties>
+                <test.groups></test.groups>
+                <test.excludedGroups>none</test.excludedGroups>
+            </properties>
+        </profile>
+
+        <!--
+            mvn test -Pheadless : run ui tests without a visible window, using Monocle.
+            Combine with other profiles, e.g. -Pheadless.
+        -->
+        <profile>
+            <id>headless</id>
+            <properties>
+                <test.jvm.flags>-Dtestfx.robot=glass -Dtestfx.headless=true -Dglass.platform=Monocle -Dmonocle.platform=Headless -Dprism.order=sw -Djava.awt.headless=true</test.jvm.flags>
+            </properties>
+            <dependencies>
+                <dependency>
+                    <groupId>org.testfx</groupId>
+                    <artifactId>openjfx-monocle</artifactId>
+                    <version>${monocle.version}</version>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
+</project>
