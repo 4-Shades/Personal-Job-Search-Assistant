@@ -21,3 +21,7 @@ One line per working day: done, next, blocked (IMPLEMENTATION.md section 2.2).
 ## Phase 5: Evidence domain
 
 - 2026-12-25: Done: `EvidenceItem`, `EvidenceSource`, `EvidenceType`, `EvidenceStatus`, `EvidenceId` in `domain.evidence`; `CandidateProfile`, `Employment`, `Education`, `Certification`, `ProfileSuggestion` in `domain.profile`; `UserEdit` token in `domain`. Test first (44 new tests, red then green). Added ArchUnit 1.5.1 (test scope): only `ui` may create a `UserEdit`, none may be stored, the domain depends only on the JDK, and each rule is shown to catch a breaking class. Builders `anEvidence()` and `aProfile()` in `testfixtures`. Deleting evidence stays with storage (phase 7). Next: phase 5 review, then phase 6 (encrypted vault). Blocked: nothing.
+
+## Phase 6: Encrypted vault
+
+- 2026-12-25: Done: H2 2.6.260 and Flyway 13.15.0 added. Found that H2 derives its AES key with only 10 PBKDF2 iterations, so the passphrase is stretched first (PBKDF2-HMAC-SHA256, 600,000 iterations, about 0.5 s) and checked against a verifier in `vault.properties` before H2 opens the file (decision 0003). `H2Vault` create and open, first schema V1, backup before migration, restore on a failed migration, H2 trace file off. Surefire now runs `*IT` classes. 29 new tests, red then green, with controls for the plaintext scan and the failed migration. Next: phase 6 review, then phase 7 (repositories and crash safety). Blocked: nothing.

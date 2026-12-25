@@ -24,6 +24,8 @@
         <langchain4j.version>1.24.1</langchain4j.version>
         <hibernate.validator.version>9.2.0.Final</hibernate.validator.version>
         <poi.version>6.0.0</poi.version>
+        <h2.version>2.6.260</h2.version>
+        <flyway.version>13.15.0</flyway.version>
         <junit.version>5.13.4</junit.version>
         <assertj.version>3.27.3</assertj.version>
         <testfx.version>4.0.18</testfx.version>
@@ -93,6 +95,17 @@
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-ooxml</artifactId>
             <version>${poi.version}</version>
+        </dependency>
+        <!-- Encrypted vault (SRS-78 to SRS-80) -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <version>${h2.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.flywaydb</groupId>
+            <artifactId>flyway-core</artifactId>
+            <version>${flyway.version}</version>
         </dependency>
 
         <!-- Tests (SRS 2.6: JUnit 5 and TestFX; AssertJ per decision D3) -->
@@ -189,6 +202,11 @@
                 <configuration>
                     <groups>${test.groups}</groups>
                     <excludedGroups>${test.excludedGroups}</excludedGroups>
+                    <!-- Levels are chosen by tag, so *IT classes run in the same pass (TDD.md section 7) -->
+                    <includes>
+                        <include>**/*Test.java</include>
+                        <include>**/*IT.java</include>
+                    </includes>
                     <argLine>${jvm.flags} ${test.jvm.flags}</argLine>
                 </configuration>
             </plugin>

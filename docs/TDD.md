@@ -355,9 +355,10 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 
 | Test class | Checks | Requirements |
 |---|---|---|
-| `H2VaultIT` | Correct passphrase opens, wrong one is refused, file is unchanged after a refused attempt | 58, V11 |
-| `PlaintextScanIT` | After import and close, a byte search of every file in the data folder finds no resume phrase | 79, V11 |
-| `MigrationIT` | Migration copies the database file first; a failing migration leaves the copy usable | 80 |
+| `H2VaultIT` (done, phase 6) | Correct passphrase opens, wrong one is refused, file is unchanged after a refused attempt | 58, V11 |
+| `PlaintextScanIT` (done, phase 6; import in phase 13) | After import and close, a byte search of every file in the data folder finds no resume phrase. A control finds the phrase in an unencrypted H2 file | 79, V11 |
+| `MigrationIT` (done, phase 6) | Migration copies the database file first; a failing migration leaves the copy usable and the vault is put back from it | 80 |
+| `SchemaIT` (done, phase 6) | The first schema's constraints: evidence source and status, user items Verified, unique normalized URL, requirements deleted with their job | 9, 10, 18, 22 |
 | `CrashConsistencyIT` | Kill a child JVM in the middle of a document save; on reopen the version and its links are all present or all absent | 89 |
 | `VaultLockIT` | Two JVMs: the second cannot take the lock and exits cleanly | 63, V12 |
 | `PdfResumeImporterIT`, `DocxReportImporterIT` | Fixture files produce Inferred items with source; a damaged file is rejected | 7, 10 |
