@@ -141,17 +141,17 @@ Check for the E case: (0.24 + 0.125 + 0.09 + 0.10) / 0.80 = 0.555 / 0.80 = 0.693
 
 Test list:
 
-- [ ] computes the weighted score for all factors stated (75.5)
-- [ ] excludes an unstated factor and rescales the rest (69.375)
-- [ ] reports which factors were excluded, for display (SRS-28)
-- [ ] returns 0 when every factor is 0 and 100 when every factor is 1
-- [ ] returns "Not scorable" rather than dividing by zero when nothing is stated
-- [ ] rejects a factor value below 0 or above 1
-- [ ] uses only Verified evidence when computing factor values (SRS-27)
-- [ ] the same requirement is never counted in both S and T (SRS 2.2.4)
-- [ ] the explanation lists each factor value, weight used and contribution, and the contributions total M (SRS-69)
-- [ ] rounding to one decimal happens only for display (assumption A1)
-- [ ] changing an evidence item from Inferred to Verified changes the score
+- [x] computes the weighted score for all factors stated (75.5)
+- [x] excludes an unstated factor and rescales the rest (69.375)
+- [x] reports which factors were excluded, for display (SRS-28)
+- [x] returns 0 when every factor is 0 and 100 when every factor is 1
+- [x] returns "Not scorable" rather than dividing by zero when nothing is stated (also when every stated factor has weight 0)
+- [x] rejects a factor value below 0 or above 1
+- [ ] uses only Verified evidence when computing factor values (SRS-27) (phase 16)
+- [ ] the same requirement is never counted in both S and T (SRS 2.2.4) (phase 16)
+- [x] the explanation lists each factor value, weight used and contribution, and the contributions total M (SRS-69)
+- [x] rounding to one decimal happens only for display (assumption A1)
+- [ ] changing an evidence item from Inferred to Verified changes the score (phase 16)
 
 ```java
 class MatchScorerTest {
@@ -166,7 +166,7 @@ class MatchScorerTest {
 
         MatchResult result = scorer.score(factors);
 
-        assertThat(result.score()).isCloseTo(75.5, within(1e-9));
+        assertThat(result.score()).hasValueCloseTo(75.5, within(1e-9));
     }
 
     @Test
@@ -179,23 +179,23 @@ class MatchScorerTest {
 
         MatchResult result = scorer.score(factors);
 
-        assertThat(result.score()).isCloseTo(69.375, within(1e-9));
+        assertThat(result.score()).hasValueCloseTo(69.375, within(1e-9));
         assertThat(result.excluded()).containsExactly(Factor.EXPERIENCE);
         assertThat(result.weightUsed(Factor.SKILLS)).isCloseTo(0.375, within(1e-9));
     }
 }
 ```
 
-`assertThat` here is AssertJ, chosen in decision 0001.
+`assertThat` here is AssertJ, chosen in decision 0001. `score()` is an `OptionalDouble`, empty when the job is not scorable. The scorer does decimal arithmetic, because plain `double` arithmetic gives 75.49999999999999 and 69.37499999999999 for the two V7 cases.
 
 ### 6.2 Weights (`domain.match.Weights`)
 
-- [ ] defaults are 0.30, 0.25, 0.20, 0.15, 0.10
-- [ ] accepts weights that total 1.00 within ±0.001 (assumption A2)
-- [ ] rejects weights totaling 1.10 and reports the actual total
-- [ ] rejects a negative weight
-- [ ] is immutable: changing weights produces a new value
-- [ ] (use case) saving valid weights rescores every analyzed job
+- [x] defaults are 0.30, 0.25, 0.20, 0.15, 0.10
+- [x] accepts weights that total 1.00 within ±0.001 (assumption A2)
+- [x] rejects weights totaling 1.10 and reports the actual total
+- [x] rejects a negative weight
+- [x] is immutable: changing weights produces a new value
+- [ ] (use case) saving valid weights rescores every analyzed job (phase 16)
 
 ### 6.3 Deduplication (`domain.job.JobDeduplicator`)
 

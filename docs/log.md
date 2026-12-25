@@ -13,3 +13,7 @@ One line per working day: done, next, blocked (IMPLEMENTATION.md section 2.2).
 ## Phase 3: DOCX spike and M0 review
 
 - 2026-12-21: Done: the product owner confirmed assumptions A1 to A5, A7, A8 and A12 and the SRS-76 metric. Built `ExtractionPostProcessor` test first (grounding check, deadline and years from the text, technology dictionary) and prompt v2: llama3.2:3b now reaches 88.8% recall and 20 of 20 deadlines and years, with no invented degrees. DOCX round trip with POI passes. Embedding spike: in-process bge-small-en-v1.5 is best (27 of 29 top-1, 2 ms per item); A6 thresholds set to 0.75 and 0.66. M0 review: go to M1 with conditions (decision 0002). Next: phase 4. Blocked: the real labeled set (open item O1).
+
+## Phase 4: Match scoring
+
+- 2026-12-23: Done: `Factor`, `FactorValues`, `Weights`, `MatchScorer`, `MatchResult`, `FactorContribution` and `ScoreRounding` in `domain.match`, test first (38 tests, red then green). V7 cases 75.5 and 69.375 pass exactly. Decimal arithmetic is used because doubles give 69.37499999999999. Weights with weight 0 on every stated factor are "Not scorable". Three test list 6.1 items and the rescoring use case moved to phase 16, where factor values come from evidence. Next: phase 4 review, then phase 5 (evidence domain). Blocked: nothing.
