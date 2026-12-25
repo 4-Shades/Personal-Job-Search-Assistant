@@ -17,3 +17,7 @@ One line per working day: done, next, blocked (IMPLEMENTATION.md section 2.2).
 ## Phase 4: Match scoring
 
 - 2026-12-23: Done: `Factor`, `FactorValues`, `Weights`, `MatchScorer`, `MatchResult`, `FactorContribution` and `ScoreRounding` in `domain.match`, test first (38 tests, red then green). V7 cases 75.5 and 69.375 pass exactly. Decimal arithmetic is used because doubles give 69.37499999999999. Weights with weight 0 on every stated factor are "Not scorable". Three test list 6.1 items and the rescoring use case moved to phase 16, where factor values come from evidence. Next: phase 4 review, then phase 5 (evidence domain). Blocked: nothing.
+
+## Phase 5: Evidence domain
+
+- 2026-12-25: Done: `EvidenceItem`, `EvidenceSource`, `EvidenceType`, `EvidenceStatus`, `EvidenceId` in `domain.evidence`; `CandidateProfile`, `Employment`, `Education`, `Certification`, `ProfileSuggestion` in `domain.profile`; `UserEdit` token in `domain`. Test first (44 new tests, red then green). Added ArchUnit 1.5.1 (test scope): only `ui` may create a `UserEdit`, none may be stored, the domain depends only on the JDK, and each rule is shown to catch a breaking class. Builders `anEvidence()` and `aProfile()` in `testfixtures`. Deleting evidence stays with storage (phase 7). Next: phase 5 review, then phase 6 (encrypted vault). Blocked: nothing.

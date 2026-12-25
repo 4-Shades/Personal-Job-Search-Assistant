@@ -1,0 +1,106 @@
+package jobassistant.architecture;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noFields;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchRule;
+import jobassistant.architecture.violations.ImporterThatForgesUserEdits;
+import jobassistant.domain.UserEdit;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Rules the compiler cannot enforce without modules. Each rule is also run against a class
+ * that breaks it, so a rule that silently matches nothing would fail here.
+ */
+@Tag("unit")
+@DisplayName("Architecture")
+class ArchitectureTest {
+
+    private static final String UI = "jobassistant.ui..";
+
+    /** SRS-12, SRS-10: only a user action in the interface can create a user edit. */
+    static final ArchRule ONLY_UI_CREATES_USER_EDITS = noClasses()
+            .that().resideOutsideOfPackage(UI)
+            .should().accessTargetWhere(UserEditFactory.TARGET)
+            .because("only a user action in the interface may change evidence or the profile (SRS-10, SRS-12)");
+
+    /** A token kept in a field could be reused later by a scheduler or importer. */
+    static final ArchRule NO_STORED_USER_EDITS = noFields()
+            .should().haveRawType(UserEdit.class)
+            .because("a user edit is for one action and must not be kept for later use");
+
+    /** domain/package-info.java: the domain depends on nothing outside the JDK. */
+    static final ArchRule DOMAIN_IS_PURE = classes()
+            .that().resideInAPackage("jobassistant.domain..")
+            .should().onlyDependOnClassesThat().resideInAnyPackage("java..", "jobassistant.domain..")
+            .because("the domain holds the rules SRS-92 requires to be tested without infrastructure");
+
+    private static JavaClasses production;
+
+    @BeforeAll
+    static void importProductionClasses() {
+        production = new ClassFileImporter()
+                .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+                .importPackages("jobassistant");
+    }
+
+    @Nested
+    @DisplayName("Production code")
+    class Production {
+
+        @Test
+        @Tag("SRS-12")
+        @Tag("SRS-10")
+        @DisplayName("only the interface creates user edits")
+        void onlyUiCreatesUserEdits() {
+            ONLY_UI_CREATES_USER_EDITS.check(production);
+        }
+
+        @Test
+        @Tag("SRS-12")
+        @DisplayName("no class keeps a user edit in a field")
+        void noStoredUserEdits() {
+            NO_STORED_USER_EDITS.check(production);
+        }
+
+        @Test
+        @DisplayName("the domain depends only on the JDK")
+        void domainIsPure() {
+            DOMAIN_IS_PURE.check(production);
+        }
+    }
+
+    @Nested
+    @DisplayName("The rules catch a class that breaks them")
+    class RulesBite {
+
+        private final JavaClasses violating =
+                new ClassFileImporter().importClasses(ImporterThatForgesUserEdits.class, UserEdit.class);
+
+        @Test
+        @DisplayName("a direct call and a method reference to the factory are both caught")
+        void creationOutsideUiIsCaught() {
+            var result = ONLY_UI_CREATES_USER_EDITS.evaluate(violating);
+
+            assertThat(result.hasViolation()).isTrue();
+            assertThat(result.getFailureReport().getDetails())
+                    .anyMatch(line -> line.contains("ImporterThatForgesUserEdits.forge()"))
+                    .anyMatch(line -> line.contains("ImporterThatForgesUserEdits.forgeLater()"));
+        }
+
+        @Test
+        @DisplayName("a stored user edit is caught")
+        void storedUserEditIsCaught() {
+            assertThat(NO_STORED_USER_EDITS.evaluate(violating).hasViolation()).isTrue();
+        }
+    }
+}

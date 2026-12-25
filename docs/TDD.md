@@ -332,6 +332,25 @@ void changeAfterApprovalVoidsIt() {
 - [ ] every status change appends a dated history entry (SRS-52)
 - [ ] the dashboard query groups by status and lists deadlines within a window (SRS-53)
 
+### 6.11 Evidence and profile (`domain.evidence`, `domain.profile`)
+
+Changes only the user may make take a `UserEdit` token: entering an item by hand, confirming or editing an item, and changing a structured field. `ArchitectureTest` (ArchUnit) checks that only `jobassistant.ui` creates a token and that no class keeps one in a field. It also runs each rule against a class that breaks it, so a rule that matches nothing fails. `UserApproval` (6.5) will use the same rules.
+
+- [x] an item derived from a document or repository starts Inferred and records its source (SRS-9, SRS-10)
+- [x] a derived item cannot name the user as its source
+- [x] an item entered by hand starts Verified with source "Entered by user" (SRS-8, A12)
+- [x] every SRS-8 type can be entered: education, experience, project, skill, certification
+- [x] confirming makes an item Verified and keeps its source and identity (SRS-10)
+- [x] editing the text keeps identity, source and status; editing an Inferred item does not confirm it
+- [x] blank text is rejected and text is trimmed
+- [x] the profile holds employments (employer, title, dates), education and certifications (SRS-12)
+- [x] every profile change and every confirmation needs a `UserEdit`
+- [x] an imported field is a `ProfileSuggestion` and joins the profile only when accepted (SRS-10, SRS-12)
+- [x] structured fields reject blank text and an end before the start
+- [x] only `ui` creates a `UserEdit`, and no class stores one (architecture rule)
+- [x] the domain depends only on the JDK (architecture rule)
+- [ ] deleting an item, and the index updating before the next retrieval (SRS-8, SRS-11): phases 7 and 15
+
 ## 7. Integration tests (`infra`, tag `integration`)
 
 | Test class | Checks | Requirements |

@@ -28,6 +28,7 @@
         <assertj.version>3.27.3</assertj.version>
         <testfx.version>4.0.18</testfx.version>
         <monocle.version>21.0.2</monocle.version>
+        <archunit.version>1.5.1</archunit.version>
 
         <!-- Plugin versions -->
         <compiler.plugin.version>3.14.0</compiler.plugin.version>
@@ -110,6 +111,13 @@
             <groupId>org.assertj</groupId>
             <artifactId>assertj-core</artifactId>
             <version>${assertj.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- Architecture rules: layering, and who may create user-action tokens (SRS-12, SRS-46) -->
+        <dependency>
+            <groupId>com.tngtech.archunit</groupId>
+            <artifactId>archunit</artifactId>
+            <version>${archunit.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
