@@ -28,6 +28,10 @@ final class TestVaults {
     static final String WRONG_PASSPHRASE = "wrong horse";
 
     static final String PRODUCTION = "classpath:db/migration";
+
+    /** The schema version of a vault created by the current application. */
+    static final String CURRENT_VERSION = "2";
+
     static final String UPGRADE = "classpath:db/migration-test/upgrade";
     static final String FAILING = "classpath:db/migration-test/failing";
 

@@ -1,0 +1,79 @@
+package jobassistant.infra.vault;
+
+import java.nio.file.Path;
+import java.time.Clock;
+import java.util.Objects;
+import java.util.Optional;
+import jobassistant.app.port.EvidenceRepository;
+import jobassistant.app.port.JobRepository;
+import jobassistant.app.port.ProfileRepository;
+import jobassistant.app.port.SettingsRepository;
+import jobassistant.app.port.Transactions;
+import jobassistant.app.port.VaultSession;
+import jobassistant.infra.persistence.JdbcEvidenceRepository;
+import jobassistant.infra.persistence.JdbcJobRepository;
+import jobassistant.infra.persistence.JdbcProfileRepository;
+import jobassistant.infra.persistence.JdbcSettingsRepository;
+import jobassistant.infra.persistence.JdbcTransactions;
+
+/** An open {@link H2Vault} with its transactions and repositories. */
+final class H2VaultSession implements VaultSession {
+
+    private final Path dataFolder;
+    private final H2Vault vault;
+    private final JdbcTransactions transactions;
+    private final SettingsRepository settings;
+    private final EvidenceRepository evidence;
+    private final ProfileRepository profile;
+    private final JobRepository jobs;
+
+    H2VaultSession(Path dataFolder, H2Vault vault) {
+        this.dataFolder = Objects.requireNonNull(dataFolder, "dataFolder");
+        this.vault = Objects.requireNonNull(vault, "vault");
+        this.transactions = new JdbcTransactions(vault.dataSource());
+        this.settings = new JdbcSettingsRepository(transactions);
+        this.evidence = new JdbcEvidenceRepository(transactions, Clock.systemUTC());
+        this.profile = new JdbcProfileRepository(transactions);
+        this.jobs = new JdbcJobRepository(transactions);
+    }
+
+    @Override
+    public Path dataFolder() {
+        return dataFolder;
+    }
+
+    @Override
+    public Transactions transactions() {
+        return transactions;
+    }
+
+    @Override
+    public SettingsRepository settings() {
+        return settings;
+    }
+
+    @Override
+    public EvidenceRepository evidence() {
+        return evidence;
+    }
+
+    @Override
+    public ProfileRepository profile() {
+        return profile;
+    }
+
+    @Override
+    public JobRepository jobs() {
+        return jobs;
+    }
+
+    @Override
+    public Optional<Path> migrationBackup() {
+        return vault.migrationBackup();
+    }
+
+    @Override
+    public void close() {
+        vault.close();
+    }
+}

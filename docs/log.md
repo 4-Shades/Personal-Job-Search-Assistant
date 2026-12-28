@@ -25,3 +25,11 @@ One line per working day: done, next, blocked (IMPLEMENTATION.md section 2.2).
 ## Phase 6: Encrypted vault
 
 - 2026-12-25: Done: H2 2.6.260 and Flyway 13.15.0 added. Found that H2 derives its AES key with only 10 PBKDF2 iterations, so the passphrase is stretched first (PBKDF2-HMAC-SHA256, 600,000 iterations, about 0.5 s) and checked against a verifier in `vault.properties` before H2 opens the file (decision 0003). `H2Vault` create and open, first schema V1, backup before migration, restore on a failed migration, H2 trace file off. Surefire now runs `*IT` classes. 29 new tests, red then green, with controls for the plaintext scan and the failed migration. Next: phase 6 review, then phase 7 (repositories and crash safety). Blocked: nothing.
+
+## Phase 7: Repositories and crash safety
+
+- 2026-12-27: Done: ports `Transactions`, `EvidenceRepository`, `ProfileRepository`, `JobRepository` in `app.port`; JDBC adapters in `infra.persistence` with thread-bound transactions that roll back fully when a joined part fails. `domain.job` added early (`Job`, `JobRequirement`); `WorkArrangement` moved there. `restore` methods allowed only from persistence (ArchUnit). `CrashConsistencyIT` kills a child JVM: consistency held from the start, but jobs reported as committed were lost, so `WRITE_DELAY=0` was set; then 50 of 50 kills passed (decision 0004). Default build 273 tests in 50 s. Next: phase 7 review, then phase 8 (setup, unlock, Ollama health). Blocked: nothing.
+
+## Phase 8: Setup, unlock and Ollama health
+
+- 2026-12-28: Done: the product owner confirmed D1 (warn, tick "I understand", say export will be in Settings) and a 12-character passphrase with no character-class rules (decision 0005). Ports `OllamaHealth`, `Vaults`, `VaultSession`, `AppConfigStore`, `SettingsRepository`; use cases `CheckOllama`, `CompleteSetup`, `Unlock`, `ManageOllamaSettings` in `app.setup`. Adapters `OllamaHealthCheck` (`/api/tags`, no proxy), `H2Vaults`, `PropertiesAppConfigStore` (only the data folder outside the vault), `JdbcSettingsRepository` with migration V2. Setup wizard, unlock screen and main window with the Ollama banner and settings; view models tested with plain JUnit, wiring with TestFX against a real vault. Setup finishes with Ollama down (V14). Next: phase 8 review, then phase 9 (knowledge base view). Blocked: nothing.

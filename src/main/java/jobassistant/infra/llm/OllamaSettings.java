@@ -2,13 +2,14 @@ package jobassistant.infra.llm;
 
 import java.time.Duration;
 import java.util.Objects;
+import jobassistant.app.port.OllamaEndpoint;
 
 /**
  * Connection settings for the local Ollama server (SRS-2).
  *
- * <p>From phase 8 these come from the settings screen and the vault. Until then,
- * {@link #fromSystemProperties()} lets tests and spikes choose a server and model
- * with {@code -Dollama.baseUrl}, {@code -Dollama.model} and
+ * <p>The application builds these with {@link #from(OllamaEndpoint)} from the address and
+ * model stored in the vault. {@link #fromSystemProperties()} lets tests and spikes choose a
+ * server and model with {@code -Dollama.baseUrl}, {@code -Dollama.model} and
  * {@code -Dollama.timeoutSeconds}.
  */
 public record OllamaSettings(
@@ -34,6 +35,13 @@ public record OllamaSettings(
      */
     public static OllamaSettings defaults() {
         return new OllamaSettings(DEFAULT_BASE_URL, DEFAULT_MODEL, Duration.ofSeconds(180), 0.0, 42, 8192);
+    }
+
+    /** The configured address and model (SRS-2), with the extraction defaults for the rest. */
+    public static OllamaSettings from(OllamaEndpoint endpoint) {
+        OllamaSettings d = defaults();
+        return new OllamaSettings(endpoint.address().toString(), endpoint.model(), d.timeout(), d.temperature(),
+                d.seed(), d.contextWindow());
     }
 
     public static OllamaSettings fromSystemProperties() {

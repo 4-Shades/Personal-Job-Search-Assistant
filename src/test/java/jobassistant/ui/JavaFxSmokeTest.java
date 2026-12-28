@@ -2,11 +2,14 @@ package jobassistant.ui;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Path;
 import javafx.stage.Stage;
+import jobassistant.testfixtures.StubOllamaHealth;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.testfx.api.FxRobot;
 import org.testfx.framework.junit5.ApplicationExtension;
 import org.testfx.framework.junit5.Start;
@@ -21,10 +24,13 @@ class JavaFxSmokeTest {
 
     private Stage stage;
 
+    @TempDir
+    static Path root;
+
     @Start
     void start(Stage stage) {
         this.stage = stage;
-        new JobAssistantApp().start(stage);
+        new JobAssistantApp().start(stage, TestWiring.in(root, StubOllamaHealth.ready()));
     }
 
     @Test

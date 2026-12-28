@@ -48,7 +48,7 @@ class H2VaultIT {
         @DisplayName("a new vault is at the current schema version and made no backup")
         void newVaultIsCurrent() {
             try (H2Vault vault = H2Vault.create(folder, passphrase(), settings())) {
-                assertThat(vault.schemaVersion()).isEqualTo("1");
+                assertThat(vault.schemaVersion()).isEqualTo(TestVaults.CURRENT_VERSION);
                 assertThat(vault.migrationBackup()).isEmpty();
             }
         }

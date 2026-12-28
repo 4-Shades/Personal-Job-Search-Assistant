@@ -44,6 +44,7 @@ Feature: First-run setup and unlock
     When I enter and confirm a new passphrase
     Then I see a warning that a lost passphrase cannot be recovered
     And I am offered a data export
+    # Decision 0005 (D1): until export exists (phase 28), I am told it will be in Settings
 
   @SRS-58 @V11
   Scenario: The correct passphrase unlocks the vault

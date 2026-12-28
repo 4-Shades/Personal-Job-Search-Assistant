@@ -164,7 +164,9 @@ public final class H2Vault implements AutoCloseable {
     private static JdbcDataSource dataSource(Path folder, PassphraseKeys keys, boolean mustExist) {
         String path = folder.resolve(DATABASE_NAME).toAbsolutePath().toString().replace('\\', '/');
         JdbcDataSource dataSource = new JdbcDataSource();
-        dataSource.setURL("jdbc:h2:file:" + path + ";CIPHER=AES;TRACE_LEVEL_FILE=0"
+        // WRITE_DELAY=0: write each commit to the file at once. With H2's default delay, commits
+        // made in the last moment before a crash were lost (CrashConsistencyIT, decision 0004).
+        dataSource.setURL("jdbc:h2:file:" + path + ";CIPHER=AES;TRACE_LEVEL_FILE=0;WRITE_DELAY=0"
                 + (mustExist ? ";IFEXISTS=TRUE" : ""));
         dataSource.setUser(USER);
         dataSource.setPasswordChars(keys.h2Password());

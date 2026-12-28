@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import jobassistant.infra.llm.ExtractedJobRequirements;
-import jobassistant.infra.llm.WorkArrangement;
+import jobassistant.domain.job.WorkArrangement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;

@@ -154,4 +154,27 @@ class CandidateProfileTest {
                     .isInstanceOf(IllegalArgumentException.class);
         }
     }
+
+    @Nested
+    @DisplayName("Restoring a stored profile")
+    class Restoring {
+
+        @Test
+        @DisplayName("restore rebuilds the profile with its fields in order")
+        void restoreRebuilds() {
+            Certification cert = Certification.of("CCNA", "Cisco", YearMonth.of(2026, 1));
+            CandidateProfile stored = aProfile().certification(cert).employment(ACME).build();
+
+            CandidateProfile restored = CandidateProfile.restore(stored.fields());
+
+            assertThat(restored).isEqualTo(stored);
+            assertThat(restored.fields()).containsExactly(cert, ACME);
+        }
+
+        @Test
+        @DisplayName("restore drops a field stored twice")
+        void restoreDropsDuplicates() {
+            assertThat(CandidateProfile.restore(java.util.List.of(ACME, ACME)).employments()).containsExactly(ACME);
+        }
+    }
 }

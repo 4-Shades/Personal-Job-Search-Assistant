@@ -1,0 +1,26 @@
+package jobassistant.app.port;
+
+import java.nio.file.Path;
+import java.util.Optional;
+
+/** An unlocked vault and its repositories. Closing it locks the vault again. */
+public interface VaultSession extends AutoCloseable {
+
+    Path dataFolder();
+
+    Transactions transactions();
+
+    SettingsRepository settings();
+
+    EvidenceRepository evidence();
+
+    ProfileRepository profile();
+
+    JobRepository jobs();
+
+    /** The copy taken before a schema upgrade during this unlock, if one ran (SRS-80). */
+    Optional<Path> migrationBackup();
+
+    @Override
+    void close();
+}

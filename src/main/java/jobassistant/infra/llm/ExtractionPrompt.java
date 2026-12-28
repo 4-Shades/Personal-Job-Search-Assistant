@@ -12,6 +12,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
+import jobassistant.domain.job.WorkArrangement;
 
 /**
  * The prompt and JSON schema for requirement extraction (SRS-21).

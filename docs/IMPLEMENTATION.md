@@ -197,7 +197,7 @@ Each phase lists its goal, the requirements it closes, the BDD sections and TDD 
   - Show setup steps instead of failing when Ollama is down (V14)
 - **Exit criteria:** V14 passes with Ollama stopped and with the model missing. Setup can be finished without Ollama
 - **Demo:** fresh first run with Ollama stopped, then started
-- **Note:** SRS-59 asks to offer a data export when the passphrase is created, but full export is SRS-81 in M2 (phase 28). In this phase, show the warning and offer to export later from settings. Confirm this reading (decision D1)
+- **Note:** SRS-59 asks to offer a data export when the passphrase is created, but full export is SRS-81 in M2 (phase 28). In this phase, show the warning and offer to export later from settings. Confirm this reading (decision D1). Done: confirmed, decision 0005
 
 ### Phase 9: Knowledge base view
 
@@ -638,7 +638,7 @@ Confirm each one at or before the planning of the phase that first depends on it
 | Embeddings: Ollama or in-process | SRS 4.3 | 3 (done: in-process bge-small-en-v1.5, decision 0002) |
 | Spring Boot or plain Java | SRS 4.3 | 3 (done: plain Java, decision 0002) |
 | Is Llama 3.2 3B good enough | SRS 4.3 | 3 (done: yes with prompt v2 and post-processing, decision 0002), revisited in 20 |
-| D1 Reading of SRS-59 export offer | Phase 8 note | 8 |
+| D1 Reading of SRS-59 export offer | Phase 8 note | 8 (done: warn and point to Settings, decision 0005) |
 | Which operating systems | SRS 4.3 | 20 |
 | Target hardware | SRS 4.3 | 20 (performance runs) |
 | A7 Scheduler catch-up | BDD.md section 14 | 21 |

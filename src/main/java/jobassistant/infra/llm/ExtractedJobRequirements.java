@@ -12,6 +12,7 @@ import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import jobassistant.domain.job.WorkArrangement;
 
 /**
  * Job requirements exactly as the LLM returns them (SRS-21), validated with Bean

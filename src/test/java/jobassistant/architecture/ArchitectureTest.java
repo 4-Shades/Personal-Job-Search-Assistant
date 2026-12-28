@@ -10,6 +10,7 @@ import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
 import jobassistant.architecture.violations.ImporterThatForgesUserEdits;
+import jobassistant.architecture.violations.RepositoryOutsidePersistence;
 import jobassistant.domain.UserEdit;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -30,7 +31,7 @@ class ArchitectureTest {
     /** SRS-12, SRS-10: only a user action in the interface can create a user edit. */
     static final ArchRule ONLY_UI_CREATES_USER_EDITS = noClasses()
             .that().resideOutsideOfPackage(UI)
-            .should().accessTargetWhere(UserEditFactory.TARGET)
+            .should().accessTargetWhere(Targets.USER_EDIT_FACTORY)
             .because("only a user action in the interface may change evidence or the profile (SRS-10, SRS-12)");
 
     /** A token kept in a field could be reused later by a scheduler or importer. */
@@ -43,6 +44,19 @@ class ArchitectureTest {
             .that().resideInAPackage("jobassistant.domain..")
             .should().onlyDependOnClassesThat().resideInAnyPackage("java..", "jobassistant.domain..")
             .because("the domain holds the rules SRS-92 requires to be tested without infrastructure");
+
+    /** SRS-10, SRS-12: rebuilding a stored item with its saved status is for the repositories only. */
+    static final ArchRule ONLY_PERSISTENCE_RESTORES = noClasses()
+            .that().resideOutsideOfPackage("jobassistant.infra.persistence..")
+            .should().accessTargetWhere(Targets.RESTORE)
+            .because("restore could otherwise create Verified evidence or profile fields without the user");
+
+    /** app/package-info.java: use cases and ports depend on the domain only. */
+    static final ArchRule APP_DEPENDS_ON_DOMAIN = classes()
+            .that().resideInAPackage("jobassistant.app..")
+            .should().onlyDependOnClassesThat()
+            .resideInAnyPackage("java..", "jobassistant.app..", "jobassistant.domain..")
+            .because("use cases are tested with fakes for every port (TDD.md section 3)");
 
     private static JavaClasses production;
 
@@ -77,6 +91,20 @@ class ArchitectureTest {
         void domainIsPure() {
             DOMAIN_IS_PURE.check(production);
         }
+
+        @Test
+        @Tag("SRS-10")
+        @Tag("SRS-12")
+        @DisplayName("only the repositories restore stored evidence and profiles")
+        void onlyPersistenceRestores() {
+            ONLY_PERSISTENCE_RESTORES.check(production);
+        }
+
+        @Test
+        @DisplayName("the application layer depends only on the domain and the JDK")
+        void appDependsOnDomain() {
+            APP_DEPENDS_ON_DOMAIN.check(production);
+        }
     }
 
     @Nested
@@ -95,6 +123,17 @@ class ArchitectureTest {
             assertThat(result.getFailureReport().getDetails())
                     .anyMatch(line -> line.contains("ImporterThatForgesUserEdits.forge()"))
                     .anyMatch(line -> line.contains("ImporterThatForgesUserEdits.forgeLater()"));
+        }
+
+        @Test
+        @DisplayName("restoring outside persistence is caught, for evidence and for the profile")
+        void restoreOutsidePersistenceIsCaught() {
+            var result = ONLY_PERSISTENCE_RESTORES.evaluate(new ClassFileImporter()
+                    .importClasses(RepositoryOutsidePersistence.class));
+
+            assertThat(result.getFailureReport().getDetails())
+                    .anyMatch(line -> line.contains("forgeVerified()"))
+                    .anyMatch(line -> line.contains("forgeProfile()"));
         }
 
         @Test

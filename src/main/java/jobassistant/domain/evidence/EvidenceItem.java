@@ -26,6 +26,9 @@ public final class EvidenceItem {
         this.text = requireText(text);
         this.source = Objects.requireNonNull(source, "source");
         this.status = Objects.requireNonNull(status, "status");
+        if (source.isUser() && status != EvidenceStatus.VERIFIED) {
+            throw new IllegalArgumentException("Evidence entered by the user is always Verified");
+        }
     }
 
     /** An item the user typed in: Verified, source "Entered by user" (SRS-8, A12). */
@@ -42,6 +45,16 @@ public final class EvidenceItem {
             throw new IllegalArgumentException("Derived evidence needs a document or repository as its source");
         }
         return new EvidenceItem(EvidenceId.random(), type, text, source, EvidenceStatus.INFERRED);
+    }
+
+    /**
+     * Rebuilds a stored item exactly as it was saved. For the repositories only:
+     * {@code ArchitectureTest} allows calls from {@code jobassistant.infra.persistence} alone,
+     * because anything else could use it to create Verified evidence without the user.
+     */
+    public static EvidenceItem restore(EvidenceId id, EvidenceType type, String text, EvidenceSource source,
+            EvidenceStatus status) {
+        return new EvidenceItem(id, type, text, source, status);
     }
 
     /** The user confirms the item: Verified, same source and identity (SRS-10). */

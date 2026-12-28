@@ -24,6 +24,27 @@ public final class CandidateProfile {
         return EMPTY;
     }
 
+    /**
+     * Rebuilds a stored profile, keeping the field order and dropping repeats. For the
+     * repositories only: {@code ArchitectureTest} allows calls from
+     * {@code jobassistant.infra.persistence} alone.
+     */
+    public static CandidateProfile restore(List<? extends StructuredField> fields) {
+        List<StructuredField> distinct = new ArrayList<>();
+        for (StructuredField field : fields) {
+            Objects.requireNonNull(field, "field");
+            if (!distinct.contains(field)) {
+                distinct.add(field);
+            }
+        }
+        return new CandidateProfile(distinct);
+    }
+
+    /** Every field, in the order the user added them. */
+    public List<StructuredField> fields() {
+        return fields;
+    }
+
     public List<Employment> employments() {
         return only(Employment.class);
     }

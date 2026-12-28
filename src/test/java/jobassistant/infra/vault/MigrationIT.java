@@ -68,7 +68,7 @@ class MigrationIT {
             assertThat(backup).startsWith(folder).isRegularFile();
             try (H2Vault old = H2Vault.open(
                     folderWithBackup(folder, backup, root.resolve("restored")), passphrase(), settings())) {
-                assertThat(old.schemaVersion()).isEqualTo("1");
+                assertThat(old.schemaVersion()).isEqualTo(TestVaults.CURRENT_VERSION);
                 assertThat(columnExists(old.dataSource(), "evidence_item", "test_note")).isFalse();
                 assertThat(evidenceTexts(old.dataSource())).containsExactly("Spring Boot");
             }
@@ -111,7 +111,7 @@ class MigrationIT {
                     () -> H2Vault.open(folder, passphrase(), failingSettings()));
 
             try (H2Vault vault = H2Vault.open(folder, passphrase(), settings())) {
-                assertThat(vault.schemaVersion()).isEqualTo("1");
+                assertThat(vault.schemaVersion()).isEqualTo(TestVaults.CURRENT_VERSION);
                 assertThat(tableExists(vault.dataSource(), "half_done")).isFalse();
                 assertThat(evidenceTexts(vault.dataSource())).containsExactly("Spring Boot");
             }

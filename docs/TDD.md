@@ -45,6 +45,8 @@ These are the replaceable parts named in SRS 1.3, plus the extra seams needed to
 | `BrowserLauncher` | `DesktopBrowserLauncher` | `RecordingBrowserLauncher` | Manual submission opens the page |
 | `SubmissionChannel` | Portal integrations (Phase 3) | `RecordingSubmissionChannel` | Approval gate (V4), no double submission |
 | `OllamaHealth` | `OllamaHealthCheck` | `StubOllamaHealth` (up, down, model missing) | Setup guidance (V14) |
+| `Vaults`, `VaultSession` | `H2Vaults` | `FakeVaults` (in memory, wrong passphrase, failed upgrade) | Setup and unlock without key stretching |
+| `AppConfigStore` | `PropertiesAppConfigStore` | `InMemoryAppConfigStore` | First run against later runs |
 
 Doubles live in the shared test package `jobassistant.testfixtures` so `app`, `ui` and acceptance tests use the same ones. Maven has no separate test-fixtures source set (decision 0001).
 
@@ -359,7 +361,10 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `PlaintextScanIT` (done, phase 6; import in phase 13) | After import and close, a byte search of every file in the data folder finds no resume phrase. A control finds the phrase in an unencrypted H2 file | 79, V11 |
 | `MigrationIT` (done, phase 6) | Migration copies the database file first; a failing migration leaves the copy usable and the vault is put back from it | 80 |
 | `SchemaIT` (done, phase 6) | The first schema's constraints: evidence source and status, user items Verified, unique normalized URL, requirements deleted with their job | 9, 10, 18, 22 |
-| `CrashConsistencyIT` | Kill a child JVM in the middle of a document save; on reopen the version and its links are all present or all absent | 89 |
+| `CrashConsistencyIT` (done, phase 7, with jobs and their requirements; documents in phase 17) | Kill a child JVM in the middle of a document save; on reopen the version and its links are all present or all absent, and every reported commit survives. 5 kills in the default build, 50 with `-Pslow` | 89 |
+| `JdbcTransactionsIT`, `Jdbc*RepositoryIT` (done, phase 7) | Commit, rollback, joined transactions, rollback when a joined part fails; evidence, profile and jobs round-trip unchanged | 8, 9, 12, 17, 89 |
+| `OllamaHealthCheckIT` (done, phase 8) | Against a local HTTP server: ready, model missing with installed models listed, nothing listening, HTTP error, a reply that is not Ollama's | 3, V14 |
+| `H2VaultsIT`, `JdbcSettingsRepositoryIT`, `PropertiesAppConfigStoreIT` (done, phase 8) | Vault errors map to the app's exceptions; Ollama settings round-trip in the vault; only the data folder is stored outside it | 2, 57, 58 |
 | `VaultLockIT` | Two JVMs: the second cannot take the lock and exits cleanly | 63, V12 |
 | `PdfResumeImporterIT`, `DocxReportImporterIT` | Fixture files produce Inferred items with source; a damaged file is rejected | 7, 10 |
 | `DocxExporterIT` | Export, then read back with POI; every claim and structured field is present | 42 |
@@ -400,7 +405,8 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 - [ ] a task longer than 5 s shows progress, and the list still scrolls meanwhile (SRS-70, SRS-71)
 - [ ] every main view and action is reachable with Tab, arrows and Enter (SRS-72)
 - [ ] the weights form shows the running total and refuses to save unless it is 1.00 (SRS-29)
-- [ ] the Ollama banner shows setup steps when the health check fails (SRS-3)
+- [x] the Ollama banner shows setup steps when the health check fails (SRS-3) (phase 8: `MainViewModelTest`, `AppFlowTest`)
+- [x] first run goes through setup with Ollama down, and a later run unlocks after refusing a wrong passphrase (SRS-57, SRS-58, V14) (phase 8: `AppFlowTest`)
 - [ ] `JobListPerfTest` (`slow`): 1,000 jobs render within 2 s (SRS-75)
 - [ ] `UnlockPerfTest` (`slow`): 1,000 jobs and 500 items unlock to a usable window within 10 s (SRS-77)
 

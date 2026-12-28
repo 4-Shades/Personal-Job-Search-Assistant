@@ -196,4 +196,29 @@ class EvidenceItemTest {
             assertThat(first).isNotEqualTo(second);
         }
     }
+
+    @Nested
+    @DisplayName("Restoring a stored item")
+    class Restoring {
+
+        @Test
+        @DisplayName("restore rebuilds an item with its stored identity, source and status")
+        void restoreRebuilds() {
+            EvidenceItem stored = anEvidence().inferred().skill("Docker").fromDocument("cv.docx").build();
+
+            EvidenceItem restored = EvidenceItem.restore(
+                    stored.id(), stored.type(), stored.text(), stored.source(), stored.status());
+
+            assertThat(restored).isEqualTo(stored);
+        }
+
+        @Test
+        @DisplayName("restore still refuses an item entered by the user that is not Verified (A12)")
+        void restoreKeepsRules() {
+            assertThatThrownBy(() -> EvidenceItem.restore(EvidenceId.random(), EvidenceType.SKILL, "Docker",
+                    EvidenceSource.enteredByUser(), EvidenceStatus.INFERRED))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("Evidence entered by the user is always Verified");
+        }
+    }
 }

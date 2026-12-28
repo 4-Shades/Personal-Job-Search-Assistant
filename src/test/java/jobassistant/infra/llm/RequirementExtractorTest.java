@@ -8,6 +8,7 @@ import dev.langchain4j.data.message.UserMessage;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ResponseFormatType;
 import java.time.LocalDate;
+import jobassistant.domain.job.WorkArrangement;
 import jobassistant.testfixtures.ScriptedChatModel;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
