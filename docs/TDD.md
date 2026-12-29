@@ -33,7 +33,8 @@ These are the replaceable parts named in SRS 1.3, plus the extra seams needed to
 
 | Port (in `app`) | Production adapter (in `infra`) | Test double | Lets tests check |
 |---|---|---|---|
-| `JobSource` | `RssJobSource`, `CareerPageJobSource` | `FakeJobSource` (scripted listings and failures) | Discovery, dedup, retries |
+| `JobSource` (done, phase 13) | `RssJobSource` (Rome), `CareerPageJobSource` (Jsoup, schema.org JobPosting) | `FakeJobSource` (a line format, so scripted replies say what a page holds) | Discovery, dedup, paging |
+| `SourceRepository`, `Sleeper` (done, phase 13) | `JdbcSourceRepository`, `Sleeper.threadSleep()` | `InMemorySourceRepository`, `RecordingSleeper` over `MutableClock` | The source list; rate limits without real waiting |
 | `HttpGateway` (done, phase 11) | `JdkHttpGateway` (java.net.http) | `RecordingHttpGateway` | No request to unpermitted sources (V6), no candidate data leaves (V8), rate limits, 429 handling, only selected repositories read (SRS-5) |
 | `GitHubClient` (done, phase 11) | `GitHubApiClient` over `HttpGateway` | The real adapter with `RecordingHttpGateway` and `GitHubFixtures` | Selected repositories only, token handling, rate limits |
 | `CredentialStore` (done, phase 11) | `JdbcCredentialStore` | `InMemoryCredentialStore` | Tokens kept in the vault only (SRS-85) |
@@ -313,13 +314,18 @@ void changeAfterApprovalVoidsIt() {
 
 ### 6.8 Discovery (`app.discovery.DiscoverJobs`)
 
-- [ ] a source not marked permitted gets no request through `HttpGateway` (V6)
-- [ ] a redirect to a login page stops that source and reports it, with no credentials sent (SRS-16)
-- [ ] a CAPTCHA response stops that source and reports it
-- [ ] requests to one source respect its configured minimum interval (SRS-83)
-- [ ] a 429 with `Retry-After` pauses that source for that long
-- [ ] each listing is normalized to the SRS-17 fields
-- [ ] one failing source does not stop the others, and the run records the failure (SRS-64)
+All checked in phase 13 (`DiscoverJobsTest`, `ManageSourcesTest`; decision 0009). Storing runs (SRS-64) comes with the scheduler in phase 21; until then the run log is shown in the Jobs tab.
+
+- [x] a source not marked permitted gets no request through `HttpGateway` (V6)
+- [x] a redirect to a login page stops that source and reports it, with no credentials sent (SRS-16)
+- [x] a CAPTCHA response stops that source and reports it
+- [x] requests to one source respect its configured minimum interval (SRS-83), also across runs
+- [x] a 429 with `Retry-After` (seconds or a date) pauses that source for that long; 60 s when it gives none
+- [x] each listing is normalized to the SRS-17 fields
+- [x] one failing source does not stop the others, and the run records the failure (SRS-64)
+- [x] a redirect within the source's site is followed; one to another site is not (SRS-15)
+- [x] a source is read for at most 10 pages per run
+- [x] only the user marks a source permitted (`UserEdit`)
 
 ### 6.9 Scheduler, single writer and runs (Phase 2)
 
@@ -376,12 +382,13 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `JdbcDocumentStoreIT` (done, phase 10) | Imported files are stored in the vault once per content hash (migration V4) | 79 |
 | `DocxExporterIT` | Export, then read back with POI; every claim and structured field is present | 42 |
 | `PdfExporterIT` (P2) | PDF text extracted with PDFBox equals the DOCX text | 43 |
-| `RssJobSourceIT` | A fixture feed parses into normalized listings | 4, 17 |
+| `RssJobSourceIT`, `CareerPageJobSourceIT` (done, phase 13) | Fixture RSS and Atom feeds and a career page with JobPosting data parse into listings; HTML becomes plain text without scripts; a feed with a DOCTYPE is refused | 4, 17 |
+| `JdbcSourceRepositoryIT` (done, phase 13) | The source list round-trips with permission and interval, in order, names unique without regard to case (migration V7) | 14 |
 | `HtmlSanitizerIT` | Script tags, event attributes and `javascript:` links are removed | 88 |
 | `NoListeningPortIT` | After start in GUI and headless modes, the process has no listening socket | 84, V8 |
 | `LogRedactionIT` | Run import, analysis, generation and export with a known name and email; log files contain neither | 87 |
 | `CredentialStorageIT` (done, phase 11) | A saved token appears in the vault and in no file outside it | 85 |
-| `JdkHttpGatewayIT`, `JdbcCredentialStoreIT` (done, phase 11) | Headers, status and UTF-8 body against a local server, and no reply as a failure; credentials saved, replaced and deleted (migration V5) | 84, 85 |
+| `JdkHttpGatewayIT`, `JdbcCredentialStoreIT` (done, phase 11; no-redirect mode in phase 13) | Headers, status and UTF-8 body against a local server, no reply as a failure, and a redirect returned unfollowed for discovery; credentials saved, replaced and deleted (migration V5) | 84, 85 |
 | `JdbcJobRepositoryIT` (constraints added in phase 12), `JdbcDuplicateReviewsIT`, `DuplicateImportIT` (done, phase 12) | The normalized URL is stored; a repeated source identifier or normalized URL is refused by the vault; "Not a duplicate" pairs and merged identities round-trip and go with their job (migration V6); V3 across a lock and unlock | 18, 19, 22, V3, V12 |
 | `DeleteAllDataIT` (P2) | After delete, no file in the data folder contains seeded data, and the index is empty | 81, V9 |
 | `BackupRestoreIT` (P2) | Back up, delete an item, restore, item returns | 82 |
@@ -431,7 +438,7 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 | V3 Duplicate import | `JobDeduplicatorTest`, `JobIntakeTest`, `DuplicateImportIT` (real vault, default build); discovery adds its own in phase 13 | unit, integration |
 | V4 Approval gate | `ApprovalGateTest`, `SubmitApplicationTest` | unit, use case |
 | V5 Prompt injection | `AnalyzeJobTest` (prompt shape), `PromptInjectionLlmTest` | use case, llm |
-| V6 Source permission | `DiscoverJobsTest` with `RecordingHttpGateway` | use case |
+| V6 Source permission | `DiscoverJobsTest` with `RecordingHttpGateway`, `DiscoveryFlowTest` | use case, ui |
 | V7 Score accuracy | `MatchScorerTest` (table in 6.1) | unit |
 | V8 Local privacy | `NoListeningPortIT`, `ExternalTrafficAcceptanceTest` with `RecordingHttpGateway`, plus a manual capture with a network monitor | integration, manual |
 | V9 Deletion | `DeleteAllDataIT` | integration |
@@ -450,7 +457,7 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 | Injection variants of 5 labeled descriptions | `src/test/resources/jobs/injection/` | V5 |
 | Synthetic resume PDF and OJT report DOCX with a known phrase | Generated at test time by `testfixtures.ImportFixtures` (decision 0006) | Import, plaintext scan, log redaction |
 | Damaged PDF, empty DOCX, `.txt` file | Generated at test time by `testfixtures.ImportFixtures` | Import rejection |
-| RSS feed with 3 items, one repeated | `src/test/resources/feeds/` | Discovery, dedup |
+| RSS feed with 3 items, one repeated; an Atom feed with a next page; a career page with JobPosting data (phase 13) | `src/test/resources/feeds/`, `src/test/resources/careers/` | Discovery, dedup |
 | HTML listing with a script tag and event attributes | `src/test/resources/html/` | Sanitizer |
 | Large-data generator: 1,000 jobs, 500 evidence items | `testFixtures` | Performance |
 

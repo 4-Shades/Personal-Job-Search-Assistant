@@ -6,7 +6,11 @@ import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.StringProperty;
 import javafx.geometry.Insets;
 import javafx.scene.Parent;
+import javafx.beans.binding.Bindings;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.ListView;
 import javafx.scene.control.Label;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -16,6 +20,8 @@ import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
+import javafx.util.StringConverter;
+import jobassistant.domain.source.SourceKind;
 import jobassistant.ui.TextAreas;
 
 /** The Jobs tab. All decisions are in {@link JobsViewModel}. */
@@ -23,8 +29,23 @@ public final class JobsView {
 
     private final VBox root;
 
-    public JobsView(JobsViewModel model) {
+    public JobsView(JobsViewModel model, SourcesViewModel sources) {
         Button paste = button("pasteJob", "Paste a job...", model::startPaste);
+        Button run = button("runDiscovery", "Run discovery now", sources::runDiscovery);
+        run.disableProperty().bind(sources.running());
+        Parent sourcePanel = sourcePanel(sources);
+        sourcePanel.setVisible(false);
+        sourcePanel.managedProperty().bind(sourcePanel.visibleProperty());
+        Button manageSources = button("manageSources", "Job sources...",
+                () -> sourcePanel.setVisible(!sourcePanel.isVisible()));
+        Label sourceMessage = new Label();
+        sourceMessage.setId("discoveryMessage");
+        sourceMessage.textProperty().bind(sources.message());
+        ListView<String> log = new ListView<>(sources.log());
+        log.setId("discoveryLog");
+        log.setPrefHeight(110);
+        log.visibleProperty().bind(Bindings.isNotEmpty(sources.log()));
+        log.managedProperty().bind(log.visibleProperty());
         Label message = new Label();
         message.setId("jobMessage");
         message.setWrapText(true);
@@ -97,12 +118,65 @@ public final class JobsView {
         review.visibleProperty().bind(model.canResolve());
         review.managedProperty().bind(review.visibleProperty());
 
-        root = new VBox(8, new HBox(8, paste, message), pasteForm, table, review);
+        root = new VBox(8, new HBox(8, paste, run, manageSources, sourceMessage), sourcePanel, log,
+                new HBox(8, message), pasteForm, table, review);
         root.setPadding(new Insets(12));
     }
 
     public Parent root() {
         return root;
+    }
+
+    /** Add, permit and remove sources. Permission is the user's own reading of the site's terms (SRS-14). */
+    private static Parent sourcePanel(SourcesViewModel model) {
+        ComboBox<SourceKind> kind = new ComboBox<>();
+        kind.setId("sourceKind");
+        kind.getItems().setAll(SourceKind.values());
+        kind.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(SourceKind value) {
+                return value == null ? "" : SourceRow.kindLabel(value);
+            }
+
+            @Override
+            public SourceKind fromString(String text) {
+                return null;
+            }
+        });
+        kind.valueProperty().bindBidirectional(model.kind());
+        CheckBox permitted = new CheckBox("Its terms allow automated access");
+        permitted.setId("sourcePermitted");
+        permitted.selectedProperty().bindBidirectional(model.permitted());
+        GridPane form = new GridPane();
+        form.setHgap(8);
+        form.setVgap(6);
+        row(form, 0, "Name", field("sourceName", "Example RSS", model.name()));
+        row(form, 1, "Kind", kind);
+        row(form, 2, "Address", field("sourceUrl", "https://", model.url()));
+        row(form, 3, "Seconds between requests", field("sourceInterval", "5", model.interval()));
+        form.add(permitted, 1, 4);
+
+        ListView<SourceRow> list = new ListView<>(model.sources());
+        list.setId("sourceList");
+        list.setPrefHeight(110);
+        list.getSelectionModel().selectedItemProperty().addListener((observable, old, row) -> model.selected().set(row));
+        model.selected().addListener((observable, old, row) -> {
+            if (row == null) {
+                list.getSelectionModel().clearSelection();
+            } else if (row != list.getSelectionModel().getSelectedItem()) {
+                list.getSelectionModel().select(row);
+            }
+        });
+        Button toggle = button("toggleSourcePermitted", "Mark permitted", model::togglePermitted);
+        toggle.textProperty().bind(model.permitLabel());
+        toggle.disableProperty().bind(model.selected().isNull());
+        Button remove = button("removeSource", "Remove source", model::remove);
+        remove.disableProperty().bind(model.selected().isNull());
+        VBox panel = new VBox(6, form, new HBox(8, button("addSource", "Add source", model::add)), list,
+                new HBox(8, toggle, remove),
+                new Label("Only sources marked permitted are fetched. Check each site's terms first."));
+        panel.setId("sourcePanel");
+        return panel;
     }
 
     private static TextField field(String id, String prompt, StringProperty value) {

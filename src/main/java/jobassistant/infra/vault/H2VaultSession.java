@@ -11,6 +11,7 @@ import jobassistant.app.port.EvidenceRepository;
 import jobassistant.app.port.JobRepository;
 import jobassistant.app.port.ProfileRepository;
 import jobassistant.app.port.SettingsRepository;
+import jobassistant.app.port.SourceRepository;
 import jobassistant.app.port.TargetsRepository;
 import jobassistant.app.port.Transactions;
 import jobassistant.app.port.VaultSession;
@@ -21,6 +22,7 @@ import jobassistant.infra.persistence.JdbcEvidenceRepository;
 import jobassistant.infra.persistence.JdbcJobRepository;
 import jobassistant.infra.persistence.JdbcProfileRepository;
 import jobassistant.infra.persistence.JdbcSettingsRepository;
+import jobassistant.infra.persistence.JdbcSourceRepository;
 import jobassistant.infra.persistence.JdbcTargetsRepository;
 import jobassistant.infra.persistence.JdbcTransactions;
 
@@ -35,6 +37,7 @@ final class H2VaultSession implements VaultSession {
     private final ProfileRepository profile;
     private final JobRepository jobs;
     private final DuplicateReviews duplicates;
+    private final SourceRepository sources;
     private final TargetsRepository targets;
     private final DocumentStore documents;
     private final CredentialStore credentials;
@@ -48,6 +51,7 @@ final class H2VaultSession implements VaultSession {
         this.profile = new JdbcProfileRepository(transactions);
         this.jobs = new JdbcJobRepository(transactions);
         this.duplicates = new JdbcDuplicateReviews(transactions);
+        this.sources = new JdbcSourceRepository(transactions);
         this.targets = new JdbcTargetsRepository(transactions);
         this.documents = new JdbcDocumentStore(transactions, Clock.systemUTC());
         this.credentials = new JdbcCredentialStore(transactions, Clock.systemUTC());
@@ -86,6 +90,11 @@ final class H2VaultSession implements VaultSession {
     @Override
     public DuplicateReviews duplicates() {
         return duplicates;
+    }
+
+    @Override
+    public SourceRepository sources() {
+        return sources;
     }
 
     @Override

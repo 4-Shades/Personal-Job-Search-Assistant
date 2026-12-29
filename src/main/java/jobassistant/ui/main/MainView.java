@@ -38,7 +38,7 @@ public final class MainView {
                 tab("knowledgeTab", "Knowledge base", new EvidenceView(model.evidence(), model.importer(), importPicker,
                         GitHubViews.picker(model.githubImport())).root()),
                 tab("profileTab", "Profile", new ProfileView(model.profile()).root()),
-                tab("jobsTab", "Jobs", new JobsView(model.jobs()).root()),
+                tab("jobsTab", "Jobs", new JobsView(model.jobs(), model.sources()).root()),
                 tab("settingsTab", "Settings", settings));
         tabs.setId("mainTabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);

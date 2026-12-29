@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic Atom feed for tests. -->
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Example Atom jobs</title>
+  <id>urn:example:jobs</id>
+  <updated>2026-12-28T00:00:00Z</updated>
+  <link rel="next" href="/jobs.atom?page=2"/>
+  <entry>
+    <title>Data Analyst</title>
+    <id>urn:example:job:7</id>
+    <link href="https://jobs.example.com/7"/>
+    <author><name>Quokka Analytics</name></author>
+    <updated>2026-12-28T00:00:00Z</updated>
+    <content type="html">&lt;p&gt;Analyse data with SQL.&lt;/p&gt;</content>
+  </entry>
+</feed>

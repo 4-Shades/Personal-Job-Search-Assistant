@@ -13,7 +13,8 @@ import jobassistant.testfixtures.VaultFixture;
 
 /**
  * Real vaults, config and document reader in temporary folders, a stub for Ollama, no file picked,
- * a GitHub that answers 404 to everything, and work run on the calling thread.
+ * a GitHub and job sources that answer 404 to everything, no waiting between requests, and work
+ * run on the calling thread.
  */
 final class TestWiring {
 
@@ -31,6 +32,7 @@ final class TestWiring {
                 new DocumentFileReader(),
                 owner -> Optional.empty(),
                 new GitHubApiClient(new RecordingHttpGateway(), Clock.systemUTC()),
-                Clock.systemDefaultZone());
+                Clock.systemDefaultZone(),
+                DiscoveryAdapters.standard(new RecordingHttpGateway(), duration -> { }));
     }
 }

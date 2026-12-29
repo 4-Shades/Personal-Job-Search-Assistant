@@ -44,6 +44,11 @@ class JdkHttpGatewayIT {
                 out.write(body);
             }
         });
+        server.createContext("/moved", exchange -> {
+            exchange.getResponseHeaders().add("Location", "/hello");
+            exchange.sendResponseHeaders(302, -1);
+            exchange.close();
+        });
         server.start();
     }
 
@@ -66,6 +71,19 @@ class JdkHttpGatewayIT {
         assertThat(reply.body()).isEqualTo("h\u00e9llo");
         assertThat(reply.header("x-ratelimit-remaining")).hasValue("41");
         assertThat(reply.header("X-RATELIMIT-REMAINING")).hasValue("41");
+    }
+
+    @Test
+    @Tag("SRS-16")
+    @DisplayName("the discovery gateway returns a redirect instead of following it, so a login redirect can be seen")
+    void noRedirects() {
+        JdkHttpGateway discovery = JdkHttpGateway.withoutRedirects(Duration.ofSeconds(2), Duration.ofSeconds(5));
+
+        HttpReply reply = discovery.send(HttpCall.get(uri("/moved"), Map.of()));
+
+        assertThat(reply.status()).isEqualTo(302);
+        assertThat(reply.header("Location")).hasValue("/hello");
+        assertThat(gateway.send(HttpCall.get(uri("/moved"), Map.of())).status()).isEqualTo(203);
     }
 
     @Test

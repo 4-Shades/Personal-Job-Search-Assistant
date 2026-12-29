@@ -13,6 +13,7 @@ import jobassistant.app.port.OllamaEndpoint;
 import jobassistant.app.port.PassphraseRejectedException;
 import jobassistant.app.port.ProfileRepository;
 import jobassistant.app.port.SettingsRepository;
+import jobassistant.app.port.SourceRepository;
 import jobassistant.app.port.TargetsRepository;
 import jobassistant.app.port.Transactions;
 import jobassistant.app.port.UpgradeFailedException;
@@ -21,7 +22,7 @@ import jobassistant.app.port.Vaults;
 
 /**
  * Vaults in memory: a passphrase and stored settings, evidence, profile, targets, imported
- * files, credentials, jobs and duplicate decisions per folder.
+ * files, credentials, jobs, duplicate decisions and job sources per folder.
  */
 public final class FakeVaults implements Vaults {
 
@@ -94,6 +95,7 @@ public final class FakeVaults implements Vaults {
         final InMemoryCredentialStore credentials = new InMemoryCredentialStore();
         final InMemoryJobRepository jobs = new InMemoryJobRepository();
         final InMemoryDuplicateReviews duplicates = new InMemoryDuplicateReviews();
+        final InMemorySourceRepository sources = new InMemorySourceRepository();
     }
 
     private record Session(Path dataFolder, Stores stores) implements VaultSession {
@@ -141,6 +143,11 @@ public final class FakeVaults implements Vaults {
         @Override
         public DuplicateReviews duplicates() {
             return stores.duplicates;
+        }
+
+        @Override
+        public SourceRepository sources() {
+            return stores.sources;
         }
 
         @Override

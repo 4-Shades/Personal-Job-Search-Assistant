@@ -25,6 +25,8 @@
         <hibernate.validator.version>9.2.0.Final</hibernate.validator.version>
         <poi.version>6.0.0</poi.version>
         <pdfbox.version>3.0.8</pdfbox.version>
+        <rome.version>2.2.0</rome.version>
+        <jsoup.version>1.24.1</jsoup.version>
         <h2.version>2.6.260</h2.version>
         <flyway.version>13.15.0</flyway.version>
         <junit.version>5.13.4</junit.version>
@@ -102,6 +104,17 @@
             <groupId>org.apache.pdfbox</groupId>
             <artifactId>pdfbox</artifactId>
             <version>${pdfbox.version}</version>
+        </dependency>
+        <!-- Job sources: RSS and Atom feeds, permitted career pages (SRS-4) -->
+        <dependency>
+            <groupId>com.rometools</groupId>
+            <artifactId>rome</artifactId>
+            <version>${rome.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jsoup</groupId>
+            <artifactId>jsoup</artifactId>
+            <version>${jsoup.version}</version>
         </dependency>
         <!-- Encrypted vault (SRS-78 to SRS-80) -->
         <dependency>

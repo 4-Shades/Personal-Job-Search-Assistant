@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic feed for tests. Every company, job and address is invented. -->
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>Example RSS jobs</title>
+    <link>https://feeds.example.com/</link>
+    <description>Synthetic listings</description>
+    <item>
+      <title>Java Developer</title>
+      <link>https://jobs.example.com/123</link>
+      <guid isPermaLink="false">rss-991</guid>
+      <dc:creator>Acme Corp</dc:creator>
+      <category domain="location">Manila</category>
+      <description><![CDATA[<p>Build REST APIs in <b>Java 17</b>.</p><ul><li>Spring Boot</li><li>SQL</li></ul><script>alert(1)</script>]]></description>
+    </item>
+    <item>
+      <title>QA Engineer</title>
+      <link>https://jobs.example.com/124?utm_source=feed</link>
+      <guid>https://jobs.example.com/124</guid>
+      <category domain="company">Example Co</category>
+      <description>Write and run test plans.</description>
+    </item>
+    <item>
+      <title>Java Developer</title>
+      <link>https://jobs.example.com/123</link>
+      <guid isPermaLink="false">rss-991</guid>
+      <dc:creator>Acme Corp</dc:creator>
+      <category domain="location">Manila</category>
+      <description>The same listing, repeated in the feed.</description>
+    </item>
+  </channel>
+</rss>

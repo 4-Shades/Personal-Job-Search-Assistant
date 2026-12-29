@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- Synthetic career page for tests. Every company, job and address is invented. -->
+<html>
+<head>
+  <title>Careers at Acme Corp</title>
+  <link rel="next" href="/careers?page=2">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    "title": "Backend Developer",
+    "identifier": {"@type": "PropertyValue", "name": "Acme Corp", "value": "AC-100"},
+    "hiringOrganization": {"@type": "Organization", "name": "Acme Corp"},
+    "jobLocation": {"@type": "Place", "address": {"@type": "PostalAddress",
+        "addressLocality": "Manila", "addressCountry": "PH"}},
+    "validThrough": "2027-01-31T23:59:00+08:00",
+    "url": "/careers/backend-developer",
+    "description": "<p>Build services in Java.</p><p>Hybrid, 3 days on site.</p>"
+  }
+  </script>
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@graph": [
+    {"@type": "Organization", "name": "Acme Corp"},
+    {"@type": ["JobPosting"], "title": "Frontend Developer", "identifier": "AC-101",
+     "hiringOrganization": "Acme Corp", "jobLocation": [{"address": "Cebu City"}],
+     "description": "Build user interfaces."}
+  ]}
+  </script>
+  <script type="application/ld+json">{ not json at all </script>
+</head>
+<body><h1>Join us</h1><p>No jobs listed in plain HTML here.</p></body>
+</html>

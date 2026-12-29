@@ -16,7 +16,11 @@ import jobassistant.app.port.HttpFailureException;
 import jobassistant.app.port.HttpGateway;
 import jobassistant.app.port.HttpReply;
 
-/** {@link HttpGateway} with java.net.http: system proxy settings, normal redirects, timeouts. */
+/**
+ * {@link HttpGateway} with java.net.http: system proxy settings, timeouts, no cookies. Normal
+ * redirects are followed, except by {@link #withoutRedirects}, which job discovery uses so that
+ * it can see and stop at a redirect to a login page (SRS-16).
+ */
 public final class JdkHttpGateway implements HttpGateway {
 
     private final HttpClient client;
@@ -27,11 +31,25 @@ public final class JdkHttpGateway implements HttpGateway {
     }
 
     public JdkHttpGateway(Duration connectTimeout, Duration requestTimeout) {
+        this(connectTimeout, requestTimeout, HttpClient.Redirect.NORMAL);
+    }
+
+    private JdkHttpGateway(Duration connectTimeout, Duration requestTimeout, HttpClient.Redirect redirects) {
         this.requestTimeout = Objects.requireNonNull(requestTimeout, "requestTimeout");
         this.client = HttpClient.newBuilder()
                 .connectTimeout(Objects.requireNonNull(connectTimeout, "connectTimeout"))
-                .followRedirects(HttpClient.Redirect.NORMAL)
+                .followRedirects(redirects)
                 .build();
+    }
+
+    /** A gateway that returns redirects as replies instead of following them. */
+    public static JdkHttpGateway withoutRedirects(Duration connectTimeout, Duration requestTimeout) {
+        return new JdkHttpGateway(connectTimeout, requestTimeout, HttpClient.Redirect.NEVER);
+    }
+
+    /** {@link #withoutRedirects} with a 10 s connect and 30 s request timeout. */
+    public static JdkHttpGateway withoutRedirects() {
+        return withoutRedirects(Duration.ofSeconds(10), Duration.ofSeconds(30));
     }
 
     @Override
