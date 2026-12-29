@@ -9,7 +9,7 @@ import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
 import dev.langchain4j.model.chat.request.ResponseFormat;
 import dev.langchain4j.model.chat.request.ResponseFormatType;
-import dev.langchain4j.model.ollama.OllamaChatModel;
+import dev.langchain4j.model.ollama.OllamaChatRequestParameters;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -25,8 +25,7 @@ import org.hibernate.validator.messageinterpolation.ParameterMessageInterpolator
  *
  * <p>Each call returns an {@link ExtractionAttempt}: valid output is parsed and
  * passes Bean Validation, anything else is reported with its problems. Retrying
- * and flagging for manual review (SRS-23) belong to the analysis use case, added
- * in phase 14.
+ * and flagging for manual review (SRS-23) belong to {@code AnalyzeJob}.
  *
  * <p>Requests carry no tools, so model output can only ever become data (SRS-25).
  */
@@ -36,6 +35,9 @@ public final class RequirementExtractor {
             .configure()
             .messageInterpolator(new ParameterMessageInterpolator())
             .buildValidatorFactory();
+
+    private static final double RETRY_TEMPERATURE = 0.3;
+    private static final int RETRY_SEED = 1_000;
 
     private final ChatModel model;
     private final ExtractionPrompt prompt;
@@ -56,34 +58,40 @@ public final class RequirementExtractor {
 
     /** As {@link #forOllama(OllamaSettings)}, with a given prompt version. */
     public static RequirementExtractor forOllama(OllamaSettings settings, ExtractionPrompt prompt) {
-        ChatModel model = OllamaChatModel.builder()
-                .baseUrl(settings.baseUrl())
-                .modelName(settings.modelName())
-                .timeout(settings.timeout())
-                .temperature(settings.temperature())
-                .seed(settings.seed())
-                .numCtx(settings.contextWindow())
-                .maxRetries(0)
-                .logRequests(false)
-                .logResponses(false)
-                .build();
-        return new RequirementExtractor(model, prompt);
+        return new RequirementExtractor(OllamaRequirementReader.chatModel(settings), prompt);
     }
 
     public ExtractionPrompt prompt() {
         return prompt;
     }
 
-    /** Makes one extraction call. Connection failures propagate to the caller. */
+    /** Makes a first extraction call. Connection failures propagate to the caller. */
     public ExtractionAttempt extract(String jobDescription) {
+        return extract(jobDescription, 1);
+    }
+
+    /**
+     * Makes one extraction call. Extraction runs at temperature 0 with a fixed seed, so a plain
+     * repeat would give the same invalid output again. Attempts after the first therefore use
+     * another seed and a little randomness.
+     */
+    public ExtractionAttempt extract(String jobDescription, int attempt) {
+        if (attempt < 1) {
+            throw new IllegalArgumentException("Attempts are counted from 1, was " + attempt);
+        }
+        var parameters = OllamaChatRequestParameters.builder()
+                .responseFormat(ResponseFormat.builder()
+                        .type(ResponseFormatType.JSON)
+                        .jsonSchema(prompt.schema())
+                        .build());
+        if (attempt > 1) {
+            parameters.temperature(RETRY_TEMPERATURE).seed(RETRY_SEED + attempt);
+        }
         ChatRequest request = ChatRequest.builder()
                 .messages(
                         SystemMessage.from(prompt.system()),
                         UserMessage.from(prompt.user(jobDescription)))
-                .responseFormat(ResponseFormat.builder()
-                        .type(ResponseFormatType.JSON)
-                        .jsonSchema(prompt.schema())
-                        .build())
+                .parameters(parameters.build())
                 .build();
 
         long start = System.nanoTime();

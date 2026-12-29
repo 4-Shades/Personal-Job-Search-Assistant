@@ -4,7 +4,9 @@ import dev.langchain4j.data.message.AiMessage;
 import dev.langchain4j.model.chat.Capability;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.chat.request.ChatRequest;
+import dev.langchain4j.model.chat.request.ChatRequestParameters;
 import dev.langchain4j.model.chat.response.ChatResponse;
+import dev.langchain4j.model.ollama.OllamaChatRequestParameters;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -35,6 +37,12 @@ public final class ScriptedChatModel implements ChatModel {
             throw new IllegalStateException("ScriptedChatModel has no reply left for request " + requests.size());
         }
         return ChatResponse.builder().aiMessage(AiMessage.from(replies.removeFirst())).build();
+    }
+
+    /** Ollama's parameter type, so options such as the seed are kept in the recorded request. */
+    @Override
+    public ChatRequestParameters defaultRequestParameters() {
+        return OllamaChatRequestParameters.builder().build();
     }
 
     @Override

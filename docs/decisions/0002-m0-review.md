@@ -34,6 +34,6 @@ The spike shows that a 3B local model with deterministic checks is good enough t
 | O1 | Rerun the extraction spike on the web variant's 20 hand-labeled descriptions (`-Djobs.dir=...`) and record the result here | As soon as the set is found. Before phase 14 at the latest |
 | O2 | Review the synthetic labels in `src/test/resources/jobs/labeled/` and `evidence/retrieval-sample.json`, drafted by the assistant | Before relying on small differences |
 | O3 | Recheck the match-strength thresholds with the exact-name rule and real evidence | Phase 15 |
-| O4 | Work arrangement is still read by the model and was wrong once (a job that states none). Consider a text rule like R3 | Phase 14 |
+| O4 | Work arrangement is still read by the model and was wrong once (a job that states none). Consider a text rule like R3 | Done in phase 14: a value with no wording for it in the text becomes not stated (decision 0010) |
 | O5 | The first call after Ollama starts can take over a minute while the model loads. The interface must show progress (SRS-70) | Phase 8 and 14 |
 | O6 | The technology dictionary was written while the sample was in view, so the "right list" gain may be optimistic. Check it on the real set | With O1 |

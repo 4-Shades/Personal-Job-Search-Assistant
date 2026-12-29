@@ -13,6 +13,7 @@ import jobassistant.testfixtures.FakeVaults;
 import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubDocumentReader;
 import jobassistant.testfixtures.StubOllamaHealth;
+import jobassistant.ui.AnalysisAdapters;
 import jobassistant.ui.DiscoveryAdapters;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -31,7 +32,10 @@ class MainViewModelTest {
     private MainViewModel open() {
         MainViewModel model = new MainViewModel(session, new CheckOllama(health), StubDocumentReader.withText(""),
                 new GitHubApiClient(new RecordingHttpGateway(), Clock.systemUTC()), Clock.systemDefaultZone(),
-                DiscoveryAdapters.standard(new RecordingHttpGateway(), duration -> { }), Runnable::run, Runnable::run);
+                DiscoveryAdapters.standard(new RecordingHttpGateway(), duration -> { }),
+                new AnalysisAdapters((endpoint, description, attempt) -> {
+                    throw new AssertionError("Opening the window must not call the model");
+                }, Runnable::run), Runnable::run, Runnable::run);
         model.start();
         return model;
     }

@@ -9,6 +9,7 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import jobassistant.domain.job.WorkArrangement;
 
 /**
  * Reads the application deadline and the minimum years of experience straight
@@ -44,6 +45,12 @@ final class TextFields {
 
     private static final int MAX_YEARS = 40;
 
+    private static final Pattern REMOTE = Pattern.compile(
+            "(?i)\\b(remote(?:ly)?|work(?:ing)?[ -]from[ -](?:home|anywhere)|wfh|home[ -]?based|telecommut\\w*)\\b");
+    private static final Pattern ONSITE = Pattern.compile(
+            "(?i)\\b(on[ -]?site|offices?|in[ -]person|on[ -]premises|on[ -]location)\\b");
+    private static final Pattern HYBRID = Pattern.compile("(?i)\\bhybrid\\b");
+
     private TextFields() {
     }
 
@@ -72,6 +79,21 @@ final class TextFields {
             }
         }
         return min == Integer.MAX_VALUE ? OptionalInt.empty() : OptionalInt.of(min);
+    }
+
+    /**
+     * Whether the text has any wording for the work arrangement the model read (open item O4 in
+     * decision 0002). This only rejects: "hybrid cloud" or "remote servers" say nothing about where
+     * the work is done, so the words alone never set a value.
+     */
+    static boolean mentions(WorkArrangement arrangement, String text) {
+        return switch (arrangement) {
+            case REMOTE -> REMOTE.matcher(text).find();
+            case ONSITE -> ONSITE.matcher(text).find();
+            case HYBRID -> HYBRID.matcher(text).find()
+                    || (REMOTE.matcher(text).find() && ONSITE.matcher(text).find());
+            case NOT_STATED -> true;
+        };
     }
 
     private static Optional<LocalDate> firstDate(String line) {

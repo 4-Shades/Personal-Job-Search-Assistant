@@ -8,6 +8,8 @@ import jobassistant.domain.job.WorkArrangement;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 @Tag("unit")
 @DisplayName("Extraction post-processor")
@@ -94,5 +96,27 @@ class ExtractionPostProcessorTest {
         assertThat(result.requirements()).isEqualTo(clean);
         assertThat(result.dropped()).isEmpty();
         assertThat(result.moved()).isEmpty();
+    }
+
+    @ParameterizedTest(name = "{1} for \"{0}\" becomes {2}")
+    @CsvSource(delimiter = '|', textBlock = """
+            Join our product team to build interfaces. | HYBRID     | NOT_STATED
+            Join our product team to build interfaces. | REMOTE     | NOT_STATED
+            Join our product team to build interfaces. | ONSITE     | NOT_STATED
+            Work setup: Hybrid.                        | HYBRID     | HYBRID
+            2 days remote, 3 days in the office.       | HYBRID     | HYBRID
+            Work from home.                            | REMOTE     | REMOTE
+            Monday to Friday, at our office.           | ONSITE     | ONSITE
+            On-site in Cebu.                           | ONSITE     | ONSITE
+            On-site in Cebu.                           | REMOTE     | NOT_STATED
+            Support for hybrid cloud.                  | NOT_STATED | NOT_STATED
+            """)
+    @Tag("SRS-22")
+    @DisplayName("a work arrangement with no wording for it in the text is not stated")
+    void ungroundedArrangement(String description, WorkArrangement read, WorkArrangement expected) {
+        var raw = new ExtractedJobRequirements(List.of(), List.of(), List.of(), List.of(), List.of(), List.of(), -1,
+                read, "NOT_STATED");
+
+        assertThat(processor.process(description, raw).requirements().workArrangement()).isEqualTo(expected);
     }
 }

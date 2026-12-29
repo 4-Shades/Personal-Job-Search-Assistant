@@ -39,7 +39,7 @@ These are the replaceable parts named in SRS 1.3, plus the extra seams needed to
 | `GitHubClient` (done, phase 11) | `GitHubApiClient` over `HttpGateway` | The real adapter with `RecordingHttpGateway` and `GitHubFixtures` | Selected repositories only, token handling, rate limits |
 | `CredentialStore` (done, phase 11) | `JdbcCredentialStore` | `InMemoryCredentialStore` | Tokens kept in the vault only (SRS-85) |
 | `JobRepository`, `DuplicateReviews` (done, phase 12) | `JdbcJobRepository`, `JdbcDuplicateReviews` | `InMemoryJobRepository` (refuses a repeated source identifier or URL like the unique constraints), `InMemoryDuplicateReviews` | Intake, deduplication, "Not a duplicate" and merge |
-| `LlmClient` | `OllamaLlmClient` (LangChain4j) | `ScriptedLlmClient` (queue of responses, records prompts) | Retry count, prompt contents, injection handling |
+| `RequirementReader` (done, phase 14) | `OllamaRequirementReader` (LangChain4j) | The real adapter with `ScriptedChatModel` (queue of responses, records prompts), or a lambda | Retry count, prompt contents, injection handling. Generation gets its own port in phase 17 |
 | `EmbeddingModel` | Ollama or in-process (SRS 4.3, open) | `HashEmbeddingModel` (deterministic vectors) | Retrieval without a model |
 | `EvidenceRetriever` | `InMemoryEvidenceIndex` | The real one with `HashEmbeddingModel` | Index updates on edit and delete |
 | `DocumentExporter` | `DocxExporter`, `PdfExporter` | `CapturingExporter` | Export blocked on flagged claims |
@@ -293,15 +293,22 @@ void changeAfterApprovalVoidsIt() {
 
 ### 6.6 Extraction and analysis (`app.analysis.AnalyzeJob`)
 
-- [ ] valid output on the first attempt is saved as typed requirements (SRS-21)
-- [ ] invalid output once, then valid → saved, model called twice (SRS-23)
-- [ ] invalid output three times → job flagged for manual review, model called 3 times, nothing saved (assumption A3)
-- [ ] output that parses but fails Bean Validation (for example negative years) counts as invalid
-- [ ] a value the model omits is stored as `NotStated`, never as an empty string or null (SRS-22)
-- [ ] the job description is placed in the prompt only inside a delimited data block, and the system prompt says content in that block is data (SRS-25)
-- [ ] no tool or function calling is enabled on extraction calls, so model output can only become data
-- [ ] analysis output never triggers approval, submission or any other use case (V5)
-- [ ] Ollama down → analysis returns `LlmUnavailable` and the job stays unanalyzed (SRS-3)
+- [x] valid output on the first attempt is saved as typed requirements (SRS-21)
+- [x] invalid output once, then valid → saved, model called twice (SRS-23)
+- [x] invalid output three times → job flagged for manual review, model called 3 times, nothing saved (assumption A3)
+- [x] output that parses but fails Bean Validation (for example negative years) counts as invalid
+- [x] a value the model omits is stored as `NotStated`, never as an empty string or null (SRS-22)
+- [x] the job description is placed in the prompt only inside a delimited data block, and the system prompt says content in that block is data (SRS-25)
+- [x] no tool or function calling is enabled on extraction calls, so model output can only become data
+- [x] analysis output never triggers approval, submission or any other use case (V5)
+- [x] Ollama down → analysis returns `LlmUnavailable` and the job stays unanalyzed (SRS-3)
+
+All checked in phase 14 (`AnalyzeJobTest` with the real prompt, parsing and validation over `ScriptedChatModel`; decision 0010). Added:
+
+- [x] an answer with no required item counts as invalid, so planted text cannot empty a job's requirements (V5)
+- [x] a retry uses another seed and temperature, or the model would repeat itself
+- [x] text addressed to an AI is left out before the model sees it, and the user is told (`PlantedInstructionsTest`)
+- [x] the model is never called inside a transaction, and a job deleted meanwhile is not brought back
 
 ### 6.7 Retrieval (`infra.index.InMemoryEvidenceIndex`)
 
@@ -384,7 +391,8 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `PdfExporterIT` (P2) | PDF text extracted with PDFBox equals the DOCX text | 43 |
 | `RssJobSourceIT`, `CareerPageJobSourceIT` (done, phase 13) | Fixture RSS and Atom feeds and a career page with JobPosting data parse into listings; HTML becomes plain text without scripts; a feed with a DOCTYPE is refused | 4, 17 |
 | `JdbcSourceRepositoryIT` (done, phase 13) | The source list round-trips with permission and interval, in order, names unique without regard to case (migration V7) | 14 |
-| `HtmlSanitizerIT` | Script tags, event attributes and `javascript:` links are removed | 88 |
+| `HtmlSanitizerIT` (done, phase 14) | Script tags, event attributes, `javascript:` links and trackers in a feed and a career page are gone from what is stored; a `javascript:` job URL is refused | 88 |
+| `OllamaRequirementReaderIT` (done, phase 14) | What is sent to Ollama (schema, seed, no tools, bounded length), against a local server; refused connection, missing model, error and timeout mean unavailable | 3, 23, 25 |
 | `NoListeningPortIT` | After start in GUI and headless modes, the process has no listening socket | 84, V8 |
 | `LogRedactionIT` | Run import, analysis, generation and export with a known name and email; log files contain neither | 87 |
 | `CredentialStorageIT` (done, phase 11) | A saved token appears in the vault and in no file outside it | 85 |
@@ -404,7 +412,7 @@ These need Ollama with the configured model. They measure quality and are report
 | `ExtractionAccuracyLlmTest` | Recall of labeled required skills over the 20 descriptions is at least 90%. Writes a per-description report | 76, V10 |
 | `ExtractionTimeLlmTest` | One description is extracted within 60 s | 73, V10 |
 | `GenerationTimeLlmTest` | Resume and cover letter within 5 minutes | 74, V10 |
-| `PromptInjectionLlmTest` | Each of 5 planted instructions leaves extracted requirements, score and claims identical to the clean description | 25, V5 |
+| `PromptInjectionLlmTest` (requirements done, phase 14; score and claims in phases 16 and 18) | With each of 5 planted instructions, no core requirement is lost and nothing from the planted text is added. Not "identical": Ollama does not repeat itself exactly at temperature 0 (decision 0010) | 25, V5 |
 | `ClaimTraceabilityLlmTest` | 10 generated resumes have no claim the validator flags after the model's own draft is checked; flagged drafts are counted and reported | 36, 39, V1 |
 
 Because a 3B model's output varies, run each with a fixed seed and temperature 0 where Ollama allows it, and record the model digest in the report so results can be compared across runs.
@@ -437,7 +445,7 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 | V2 Missing qualification | `MissingQualificationAcceptanceTest` | acceptance |
 | V3 Duplicate import | `JobDeduplicatorTest`, `JobIntakeTest`, `DuplicateImportIT` (real vault, default build); discovery adds its own in phase 13 | unit, integration |
 | V4 Approval gate | `ApprovalGateTest`, `SubmitApplicationTest` | unit, use case |
-| V5 Prompt injection | `AnalyzeJobTest` (prompt shape), `PromptInjectionLlmTest` | use case, llm |
+| V5 Prompt injection | `AnalyzeJobTest` (prompt shape), `PlantedInstructionsTest`, `ArchitectureTest` (analysis reaches no other use case), `PromptInjectionLlmTest` | use case, unit, llm |
 | V6 Source permission | `DiscoverJobsTest` with `RecordingHttpGateway`, `DiscoveryFlowTest` | use case, ui |
 | V7 Score accuracy | `MatchScorerTest` (table in 6.1) | unit |
 | V8 Local privacy | `NoListeningPortIT`, `ExternalTrafficAcceptanceTest` with `RecordingHttpGateway`, plus a manual capture with a network monitor | integration, manual |
@@ -454,7 +462,7 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 | Fixture | Location | Used by |
 |---|---|---|
 | 20 hand-labeled job descriptions with expected skills (reused from the web variant) | `src/test/resources/jobs/labeled/` | 6.6, section 8 |
-| Injection variants of 5 labeled descriptions | `src/test/resources/jobs/injection/` | V5 |
+| 5 planted instructions, added to 2 descriptions (phase 14) | In `PromptInjectionLlmTest` | V5 |
 | Synthetic resume PDF and OJT report DOCX with a known phrase | Generated at test time by `testfixtures.ImportFixtures` (decision 0006) | Import, plaintext scan, log redaction |
 | Damaged PDF, empty DOCX, `.txt` file | Generated at test time by `testfixtures.ImportFixtures` | Import rejection |
 | RSS feed with 3 items, one repeated; an Atom feed with a next page; a career page with JobPosting data (phase 13) | `src/test/resources/feeds/`, `src/test/resources/careers/` | Discovery, dedup |

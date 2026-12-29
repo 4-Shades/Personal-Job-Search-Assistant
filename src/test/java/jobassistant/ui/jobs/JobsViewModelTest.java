@@ -3,16 +3,34 @@ package jobassistant.ui.jobs;
 import static jobassistant.testfixtures.JobBuilder.aJob;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
+import java.util.concurrent.Executor;
+import jobassistant.app.analysis.AnalyzeJob;
 import jobassistant.app.jobs.JobIntake;
 import jobassistant.app.jobs.ManageJobs;
+import jobassistant.app.port.LlmUnavailableException;
+import jobassistant.app.port.RequirementReader;
+import jobassistant.app.port.RequirementReader.Reply;
+import jobassistant.domain.job.JobAnalysis;
+import jobassistant.domain.job.JobRequirement;
+import jobassistant.domain.job.RequirementCategory;
+import jobassistant.domain.job.WorkArrangement;
+import jobassistant.testfixtures.FakeVaults;
 import jobassistant.testfixtures.ImmediateTransactions;
 import jobassistant.testfixtures.InMemoryDuplicateReviews;
 import jobassistant.testfixtures.InMemoryJobRepository;
 import jobassistant.testfixtures.SteppingClock;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
@@ -28,9 +46,17 @@ class JobsViewModelTest {
 
     private final InMemoryJobRepository store = new InMemoryJobRepository();
     private final InMemoryDuplicateReviews reviews = new InMemoryDuplicateReviews();
+    private RequirementReader reader = (endpoint, description, attempt) -> {
+        throw new AssertionError("Only Analyze may call the model");
+    };
+    private Executor background = Runnable::run;
     private final JobsViewModel model = new JobsViewModel(
             new ManageJobs(new ImmediateTransactions(), store, reviews),
-            new JobIntake(new ImmediateTransactions(), store, reviews, clock), MANILA);
+            new JobIntake(new ImmediateTransactions(), store, reviews, clock),
+            new AnalyzeJob(new ImmediateTransactions(), store,
+                    new FakeVaults().create(Path.of("data"), "correct horse".toCharArray()).settings(),
+                    (endpoint, description, attempt) -> reader.read(endpoint, description, attempt)),
+            work -> background.execute(work), Runnable::run, MANILA);
 
     private void paste(String url, String title, String company, String location) {
         model.startPaste();
@@ -154,5 +180,160 @@ class JobsViewModelTest {
         assertThat(model.rows()).hasSize(1);
         assertThat(model.pasting().get()).isFalse();
         assertThat(model.url().get()).isEmpty();
+    }
+
+    @Nested
+    @DisplayName("analyzing the selected job")
+    class Analyzing {
+
+        private static final JobAnalysis ANALYSIS = new JobAnalysis(WorkArrangement.HYBRID, OptionalInt.of(2),
+                Optional.empty(), List.of(
+                        JobRequirement.required(RequirementCategory.TECHNOLOGY, "Java 17"),
+                        JobRequirement.preferred(RequirementCategory.SKILL, "Mentoring"),
+                        JobRequirement.required(RequirementCategory.QUALIFICATION, "BS Computer Science")));
+
+        private void pasteAcme() {
+            paste("https://a.example/1", "Java Developer", "Acme Corp", "Manila");
+        }
+
+        @Test
+        @Tag("SRS-21")
+        @Tag("SRS-22")
+        @DisplayName("shows the typed requirements, with what the job does not state marked")
+        void showsRequirements() {
+            pasteAcme();
+            assertThat(model.selected().get().analysis()).isEqualTo("Not analyzed");
+            assertThat(model.selected().get().details()).isEmpty();
+            reader = (endpoint, description, attempt) -> new Reply.Valid(ANALYSIS, true, false);
+
+            model.analyze();
+
+            JobRow row = model.selected().get();
+            assertThat(row.analysis()).isEqualTo("Analyzed");
+            assertThat(row.details()).containsExactly(
+                    "Required technology: Java 17",
+                    "Required qualification: BS Computer Science",
+                    "Preferred skill: Mentoring",
+                    "Minimum experience: 2 years",
+                    "Work arrangement: Hybrid",
+                    "Deadline: Not stated");
+            assertThat(model.analysisMessage().get())
+                    .isEqualTo("Analyzed Java Developer at Acme Corp, found 2026-12-30: 3 requirements.");
+            assertThat(model.analyzing().get()).isFalse();
+        }
+
+        @Test
+        @Tag("SRS-70")
+        @Tag("SRS-71")
+        @DisplayName("runs in the background and shows which attempt it is on, while the tab stays usable")
+        void progress() {
+            pasteAcme();
+            Deque<Runnable> queue = new ArrayDeque<>();
+            background = queue::add;
+            List<String> progress = new ArrayList<>();
+            reader = (endpoint, description, attempt) -> {
+                progress.add(model.analysisMessage().get());
+                return attempt == 1 ? new Reply.Invalid(List.of("empty output")) : new Reply.Valid(ANALYSIS, true, false);
+            };
+
+            model.analyze();
+
+            assertThat(model.analyzing().get()).isTrue();
+            assertThat(model.canAnalyze().get()).isFalse();
+            assertThat(model.analysisMessage().get()).startsWith("Analyzing Java Developer at Acme Corp");
+            model.analyze();
+            assertThat(queue).as("one analysis at a time").hasSize(1);
+            paste("https://b.example/2", "QA Engineer", "Other Co", "Cebu");
+            JobRow chosenMeanwhile = model.selected().get();
+
+            queue.remove().run();
+
+            assertThat(progress.get(0)).contains("attempt 1 of 3", "can take over a minute");
+            assertThat(progress.get(1)).contains("attempt 2 of 3");
+            assertThat(model.analyzing().get()).isFalse();
+            assertThat(model.rows().getFirst().analysis()).isEqualTo("Analyzed");
+            assertThat(model.selected().get().job().id()).as("the selection is not taken away")
+                    .isEqualTo(chosenMeanwhile.job().id());
+        }
+
+        @Test
+        @Tag("SRS-23")
+        @DisplayName("three invalid answers flag the job for manual review")
+        void needsReview() {
+            pasteAcme();
+            reader = (endpoint, description, attempt) -> new Reply.Invalid(List.of("empty output"));
+
+            model.analyze();
+
+            assertThat(model.selected().get().analysis()).isEqualTo("Needs review");
+            assertThat(model.selected().get().details()).isEmpty();
+            assertThat(model.analysisMessage().get()).isEqualTo("The model gave no usable answer in 3 attempts."
+                    + " The job is flagged for manual review and no requirements were saved.");
+        }
+
+        @Test
+        @Tag("SRS-3")
+        @DisplayName("Ollama down: the message says what to do and the job stays not analyzed")
+        void ollamaDown() {
+            pasteAcme();
+            reader = (endpoint, description, attempt) -> {
+                throw new LlmUnavailableException("Start Ollama, then analyze the job again.", null);
+            };
+
+            model.analyze();
+
+            assertThat(model.analysisMessage().get()).isEqualTo("Start Ollama, then analyze the job again.");
+            assertThat(model.selected().get().analysis()).isEqualTo("Not analyzed");
+            assertThat(model.canAnalyze().get()).isTrue();
+        }
+
+        @Test
+        @DisplayName("an unexpected failure is reported and the button works again")
+        void unexpectedFailure() {
+            pasteAcme();
+            reader = (endpoint, description, attempt) -> {
+                throw new IllegalStateException("secret detail");
+            };
+
+            model.analyze();
+
+            assertThat(model.analysisMessage().get()).isEqualTo("The analysis failed. The job was not changed.");
+            assertThat(model.canAnalyze().get()).isTrue();
+        }
+
+        @Test
+        @DisplayName("a description read only in part is said so")
+        void partlyRead() {
+            pasteAcme();
+            reader = (endpoint, description, attempt) -> new Reply.Valid(ANALYSIS, false, false);
+
+            model.analyze();
+
+            assertThat(model.analysisMessage().get())
+                    .endsWith("The description is very long, so only its beginning was read.");
+        }
+
+        @Test
+        @Tag("SRS-25")
+        @DisplayName("the user is told when text addressed to an AI was left out")
+        void instructionsLeftOut() {
+            pasteAcme();
+            reader = (endpoint, description, attempt) -> new Reply.Valid(ANALYSIS, true, true);
+
+            model.analyze();
+
+            assertThat(model.analysisMessage().get())
+                    .endsWith("Text that looks like instructions to an AI was left out. Check the description.");
+        }
+
+        @Test
+        @DisplayName("nothing selected: nothing to analyze")
+        void nothingSelected() {
+            model.load();
+
+            assertThat(model.canAnalyze().get()).isFalse();
+            model.analyze();
+            assertThat(model.analyzing().get()).isFalse();
+        }
     }
 }

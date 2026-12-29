@@ -1,5 +1,6 @@
 package jobassistant.ui.jobs;
 
+import java.util.List;
 import java.util.function.Function;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -12,6 +13,7 @@ import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ListView;
 import javafx.scene.control.Label;
+import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextArea;
@@ -89,6 +91,7 @@ public final class JobsView {
         table.getColumns().add(column("Location", JobRow::location, 120));
         table.getColumns().add(column("Deadline", JobRow::deadline, 90));
         table.getColumns().add(column("Found", JobRow::found, 90));
+        table.getColumns().add(column("Analysis", JobRow::analysis, 100));
         table.getColumns().add(column("Source", JobRow::source, 90));
         table.getColumns().add(column("Possible duplicate", JobRow::flag, 260));
         table.getColumns().add(column("URL", JobRow::url, 220));
@@ -119,12 +122,51 @@ public final class JobsView {
         review.managedProperty().bind(review.visibleProperty());
 
         root = new VBox(8, new HBox(8, paste, run, manageSources, sourceMessage), sourcePanel, log,
-                new HBox(8, message), pasteForm, table, review);
+                new HBox(8, message), pasteForm, table, review, analysisPanel(model));
         root.setPadding(new Insets(12));
     }
 
     public Parent root() {
         return root;
+    }
+
+    /**
+     * The selected job's requirements beside its description. Both are plain text controls, so nothing
+     * a listing contains is ever run (SRS-88).
+     */
+    private static Parent analysisPanel(JobsViewModel model) {
+        Button analyze = button("analyzeJob", "Analyze", model::analyze);
+        analyze.disableProperty().bind(model.canAnalyze().not());
+        ProgressIndicator progress = new ProgressIndicator();
+        progress.setId("analysisProgress");
+        progress.setPrefSize(18, 18);
+        progress.visibleProperty().bind(model.analyzing());
+        progress.managedProperty().bind(progress.visibleProperty());
+        Label message = new Label();
+        message.setId("analysisMessage");
+        message.setWrapText(true);
+        message.textProperty().bind(model.analysisMessage());
+
+        ListView<String> requirements = new ListView<>();
+        requirements.setId("jobRequirements");
+        requirements.setPlaceholder(new Label("Choose Analyze to read this job's requirements."));
+        TextArea description = new TextArea();
+        description.setId("jobText");
+        description.setEditable(false);
+        description.setWrapText(true);
+        TextAreas.tabMovesFocus(description);
+        model.selected().addListener((observable, old, row) -> {
+            requirements.getItems().setAll(row == null ? List.of() : row.details());
+            description.setText(row == null ? "" : row.job().description());
+        });
+        HBox.setHgrow(requirements, Priority.ALWAYS);
+        HBox.setHgrow(description, Priority.ALWAYS);
+        HBox details = new HBox(8, requirements, description);
+        details.setPrefHeight(190);
+        details.setMinHeight(120);
+        details.visibleProperty().bind(model.selected().isNotNull());
+        details.managedProperty().bind(details.visibleProperty());
+        return new VBox(6, new HBox(8, analyze, progress, message), details);
     }
 
     /** Add, permit and remove sources. Permission is the user's own reading of the site's terms (SRS-14). */

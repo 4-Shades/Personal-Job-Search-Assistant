@@ -21,8 +21,8 @@ import jobassistant.domain.job.WorkArrangement;
  * <p>This is the wire format between the model and the application. Sentinels mark
  * values the job does not state (SRS-22): {@code -1} for years and
  * {@link #NOT_STATED} for the deadline. Use {@link #minimumYears()} and
- * {@link #deadlineDate()} rather than reading the sentinels. The domain type that
- * scoring uses is added in phase 14.
+ * {@link #deadlineDate()} rather than reading the sentinels. {@link jobassistant.domain.job.JobAnalysis}
+ * is the domain type.
  */
 public record ExtractedJobRequirements(
         @NotNull @Size(max = MAX_ITEMS) List<@NotBlank @Size(max = MAX_ITEM_LENGTH) String> requiredSkills,

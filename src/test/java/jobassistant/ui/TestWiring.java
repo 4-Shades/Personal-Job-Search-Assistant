@@ -3,6 +3,7 @@ package jobassistant.ui;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Optional;
+import jobassistant.app.port.LlmUnavailableException;
 import jobassistant.infra.document.DocumentFileReader;
 import jobassistant.infra.github.GitHubApiClient;
 import jobassistant.testfixtures.RecordingHttpGateway;
@@ -13,8 +14,8 @@ import jobassistant.testfixtures.VaultFixture;
 
 /**
  * Real vaults, config and document reader in temporary folders, a stub for Ollama, no file picked,
- * a GitHub and job sources that answer 404 to everything, no waiting between requests, and work
- * run on the calling thread.
+ * a GitHub and job sources that answer 404 to everything, no waiting between requests, no
+ * language model, and work run on the calling thread.
  */
 final class TestWiring {
 
@@ -33,6 +34,9 @@ final class TestWiring {
                 owner -> Optional.empty(),
                 new GitHubApiClient(new RecordingHttpGateway(), Clock.systemUTC()),
                 Clock.systemDefaultZone(),
-                DiscoveryAdapters.standard(new RecordingHttpGateway(), duration -> { }));
+                DiscoveryAdapters.standard(new RecordingHttpGateway(), duration -> { }),
+                new AnalysisAdapters((endpoint, description, attempt) -> {
+                    throw new LlmUnavailableException("No model in this test", null);
+                }, Runnable::run));
     }
 }

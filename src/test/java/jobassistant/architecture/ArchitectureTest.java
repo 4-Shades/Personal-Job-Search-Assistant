@@ -58,6 +58,20 @@ class ArchitectureTest {
             .resideInAnyPackage("java..", "jobassistant.app..", "jobassistant.domain..")
             .because("use cases are tested with fakes for every port (TDD.md section 3)");
 
+    /** SRS-25, V5: model output can only become the job's analysis; the use case can reach nothing else. */
+    static final ArchRule ANALYSIS_REACHES_NO_OTHER_USE_CASE = classes()
+            .that().resideInAPackage("jobassistant.app.analysis..")
+            .should().onlyDependOnClassesThat()
+            .resideInAnyPackage("java..", "jobassistant.app.analysis..", "jobassistant.app.port..",
+                    "jobassistant.domain..")
+            .because("text planted in a job description must not be able to approve, submit or start anything");
+
+    /** SRS-88: fetched content is shown in plain text controls, never rendered as HTML. */
+    static final ArchRule NO_HTML_RENDERING = noClasses()
+            .that().resideInAPackage("jobassistant..")
+            .should().dependOnClassesThat().resideInAnyPackage("javafx.scene.web..", "javax.swing..")
+            .because("a control that renders HTML could run what a listing contains");
+
     private static JavaClasses production;
 
     @BeforeAll
@@ -98,6 +112,21 @@ class ArchitectureTest {
         @DisplayName("only the repositories restore stored evidence and profiles")
         void onlyPersistenceRestores() {
             ONLY_PERSISTENCE_RESTORES.check(production);
+        }
+
+        @Test
+        @Tag("SRS-25")
+        @Tag("V5")
+        @DisplayName("job analysis cannot reach another use case")
+        void analysisReachesNoOtherUseCase() {
+            ANALYSIS_REACHES_NO_OTHER_USE_CASE.check(production);
+        }
+
+        @Test
+        @Tag("SRS-88")
+        @DisplayName("nothing renders HTML")
+        void nothingRendersHtml() {
+            NO_HTML_RENDERING.check(production);
         }
 
         @Test

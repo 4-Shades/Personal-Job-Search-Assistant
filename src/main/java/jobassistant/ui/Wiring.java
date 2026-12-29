@@ -28,10 +28,11 @@ import jobassistant.infra.vault.VaultSettings;
  * @param github       GitHub's API, for the repositories the user selects
  * @param clock        the time and the user's time zone, for the date a job is found
  * @param discovery    the gateway, readers and waiting that job discovery uses
+ * @param analysis     the model and the thread that job analysis uses
  */
 public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, Executor background, Executor fx,
         Path suggestedDataFolder, DocumentReader documentReader, FilePicker importPicker, GitHubClient github,
-        Clock clock, DiscoveryAdapters discovery) {
+        Clock clock, DiscoveryAdapters discovery, AnalysisAdapters analysis) {
 
     public Wiring {
         Objects.requireNonNull(config, "config");
@@ -45,26 +46,32 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
         Objects.requireNonNull(github, "github");
         Objects.requireNonNull(clock, "clock");
         Objects.requireNonNull(discovery, "discovery");
+        Objects.requireNonNull(analysis, "analysis");
     }
 
     public Wiring withImportPicker(FilePicker picker) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, picker, github,
-                clock, discovery);
+                clock, discovery, analysis);
     }
 
     public Wiring withGitHub(GitHubClient client) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                client, clock, discovery);
+                client, clock, discovery, analysis);
     }
 
     public Wiring withClock(Clock newClock) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                github, newClock, discovery);
+                github, newClock, discovery, analysis);
     }
 
     public Wiring withDiscovery(DiscoveryAdapters adapters) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                github, clock, adapters);
+                github, clock, adapters, analysis);
+    }
+
+    public Wiring withAnalysis(AnalysisAdapters adapters) {
+        return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
+                github, clock, discovery, adapters);
     }
 
     public static Wiring production() {
@@ -84,6 +91,7 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
                 FilePicker.importDialog(),
                 new GitHubApiClient(new JdkHttpGateway(), Clock.systemUTC()),
                 Clock.systemDefaultZone(),
-                DiscoveryAdapters.production());
+                DiscoveryAdapters.production(),
+                AnalysisAdapters.production());
     }
 }

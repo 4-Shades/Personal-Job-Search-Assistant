@@ -52,12 +52,7 @@ public record Job(
         description = Text.required(description, "description", Integer.MAX_VALUE);
         Objects.requireNonNull(arrangement, "arrangement");
         Objects.requireNonNull(minimumYears, "minimumYears");
-        minimumYears.ifPresent(years -> {
-            if (years < 0 || years > MAX_YEARS) {
-                throw new IllegalArgumentException(
-                        "The minimum years of experience must be 0 to " + MAX_YEARS + ", was " + years);
-            }
-        });
+        minimumYears.ifPresent(Job::requireYearsInRange);
         Objects.requireNonNull(deadline, "deadline");
         Objects.requireNonNull(postedOn, "postedOn");
         Objects.requireNonNull(discoveredAt, "discoveredAt");
@@ -79,6 +74,24 @@ public record Job(
     public Job withRequirements(List<JobRequirement> newRequirements, AnalysisState state) {
         return new Job(id, source, sourceJobId, title, company, location, url, description, arrangement,
                 minimumYears, deadline, postedOn, discoveredAt, state, newRequirements);
+    }
+
+    /**
+     * The job with what extraction read from its description (SRS-21). A deadline already stated by
+     * the user or the source is kept, because it is more reliable than the model's reading.
+     */
+    public Job analyzed(JobAnalysis analysis) {
+        Objects.requireNonNull(analysis, "analysis");
+        return new Job(id, source, sourceJobId, title, company, location, url, description, analysis.arrangement(),
+                analysis.minimumYears(), deadline.or(analysis::deadline), postedOn, discoveredAt,
+                AnalysisState.ANALYZED, analysis.requirements());
+    }
+
+    static void requireYearsInRange(int years) {
+        if (years < 0 || years > MAX_YEARS) {
+            throw new IllegalArgumentException(
+                    "The minimum years of experience must be 0 to " + MAX_YEARS + ", was " + years);
+        }
     }
 
     /** The URL in the form used to compare jobs (SRS-18, assumption A4); not stated without a URL. */

@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
+import jobassistant.domain.job.WorkArrangement;
 
 /**
  * Deterministic clean-up applied to every extraction (R1, R3 and R4 in the phase 2
@@ -13,7 +14,8 @@ import java.util.Set;
  * <ol>
  *   <li>drops items that are not grounded in the description, and reports them;</li>
  *   <li>moves known technologies from the skills lists to the technologies lists;</li>
- *   <li>takes the deadline and minimum years from the text when it states them.</li>
+ *   <li>takes the deadline and minimum years from the text when it states them;</li>
+ *   <li>records the work arrangement as not stated when the text has no wording for it.</li>
  * </ol>
  */
 public final class ExtractionPostProcessor {
@@ -57,12 +59,15 @@ public final class ExtractionPostProcessor {
         String deadline = TextFields.deadline(description).map(Object::toString).orElse(raw.deadline());
         Integer years = TextFields.minimumYears(description).stream().boxed().findFirst()
                 .orElse(raw.minimumYearsExperience());
+        WorkArrangement arrangement = TextFields.mentions(raw.workArrangement(), description)
+                ? raw.workArrangement()
+                : WorkArrangement.NOT_STATED;
 
         var cleaned = new ExtractedJobRequirements(
                 requiredSkills, List.copyOf(newRequiredTechnologies),
                 preferredSkills, List.copyOf(newPreferredTechnologies),
                 requiredQualifications, preferredQualifications,
-                years, raw.workArrangement(), deadline);
+                years, arrangement, deadline);
         return new Result(cleaned, dropped, moved);
     }
 
