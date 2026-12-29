@@ -26,9 +26,11 @@ import jobassistant.infra.vault.VaultSettings;
  * @param fx         runs results back on the JavaFX thread
  * @param importPicker asks which file to import
  * @param github       GitHub's API, for the repositories the user selects
+ * @param clock        the time and the user's time zone, for the date a job is found
  */
 public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, Executor background, Executor fx,
-        Path suggestedDataFolder, DocumentReader documentReader, FilePicker importPicker, GitHubClient github) {
+        Path suggestedDataFolder, DocumentReader documentReader, FilePicker importPicker, GitHubClient github,
+        Clock clock) {
 
     public Wiring {
         Objects.requireNonNull(config, "config");
@@ -40,15 +42,22 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
         Objects.requireNonNull(documentReader, "documentReader");
         Objects.requireNonNull(importPicker, "importPicker");
         Objects.requireNonNull(github, "github");
+        Objects.requireNonNull(clock, "clock");
     }
 
     public Wiring withImportPicker(FilePicker picker) {
-        return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, picker, github);
+        return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, picker, github,
+                clock);
     }
 
     public Wiring withGitHub(GitHubClient client) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                client);
+                client, clock);
+    }
+
+    public Wiring withClock(Clock newClock) {
+        return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
+                github, newClock);
     }
 
     public static Wiring production() {
@@ -66,6 +75,7 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
                 Path.of(System.getProperty("user.home"), "PersonalJobSearchAssistant"),
                 new DocumentFileReader(),
                 FilePicker.importDialog(),
-                new GitHubApiClient(new JdkHttpGateway(), Clock.systemUTC()));
+                new GitHubApiClient(new JdkHttpGateway(), Clock.systemUTC()),
+                Clock.systemDefaultZone());
     }
 }

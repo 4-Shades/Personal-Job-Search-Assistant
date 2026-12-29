@@ -5,7 +5,6 @@ import javafx.beans.binding.StringBinding;
 import javafx.beans.property.StringProperty;
 import javafx.geometry.Insets;
 import javafx.scene.Parent;
-import javafx.scene.TraversalDirection;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
@@ -14,12 +13,11 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
-import javafx.scene.input.KeyCode;
-import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 import jobassistant.domain.job.WorkArrangement;
+import jobassistant.ui.TextAreas;
 import jobassistant.ui.profile.ProfileViewModel.FieldKind;
 
 /** The profile view: structured fields, then job targets. All decisions are in {@link ProfileViewModel}. */
@@ -153,13 +151,7 @@ public final class ProfileView {
         area.setId(id);
         area.setPrefRowCount(3);
         area.textProperty().bindBidirectional(value);
-        area.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
-            if (event.getCode() == KeyCode.TAB && !event.isControlDown()) {
-                area.requestFocusTraversal(event.isShiftDown() ? TraversalDirection.PREVIOUS : TraversalDirection.NEXT);
-                event.consume();
-            }
-        });
-        return area;
+        return TextAreas.tabMovesFocus(area);
     }
 
     private static Label heading(String text) {

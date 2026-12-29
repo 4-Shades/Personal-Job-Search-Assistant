@@ -1,10 +1,13 @@
 package jobassistant.ui.main;
 
+import java.time.Clock;
 import java.util.Objects;
 import java.util.concurrent.Executor;
 import jobassistant.app.github.ImportRepositories;
 import jobassistant.app.github.ManageGitHubAccount;
 import jobassistant.app.importing.ImportDocument;
+import jobassistant.app.jobs.JobIntake;
+import jobassistant.app.jobs.ManageJobs;
 import jobassistant.app.knowledge.ManageEvidence;
 import jobassistant.app.knowledge.ManageProfile;
 import jobassistant.app.port.DocumentReader;
@@ -14,14 +17,15 @@ import jobassistant.app.setup.CheckOllama;
 import jobassistant.app.setup.ManageOllamaSettings;
 import jobassistant.ui.github.GitHubImportViewModel;
 import jobassistant.ui.github.GitHubSettingsViewModel;
+import jobassistant.ui.jobs.JobsViewModel;
 import jobassistant.ui.knowledge.EvidenceViewModel;
 import jobassistant.ui.knowledge.ImportViewModel;
 import jobassistant.ui.profile.ProfileViewModel;
 import jobassistant.ui.setup.OllamaCheckViewModel;
 
 /**
- * The main window after unlock (SRS-1): the Ollama status banner (SRS-3), the knowledge base
- * and profile views, and settings (SRS-2). Job list, match details and document review follow.
+ * The main window after unlock (SRS-1): the Ollama status banner (SRS-3), the knowledge base,
+ * profile and job views, and settings (SRS-2). Match details and document review follow.
  */
 public final class MainViewModel {
 
@@ -32,9 +36,11 @@ public final class MainViewModel {
     private final ImportViewModel importer;
     private final GitHubSettingsViewModel githubSettings;
     private final GitHubImportViewModel githubImport;
+    private final JobsViewModel jobs;
 
+    /** @param clock the time and the user's time zone, for the date a job is found */
     public MainViewModel(VaultSession session, CheckOllama checkOllama, DocumentReader documentReader,
-            GitHubClient github, Executor background, Executor fx) {
+            GitHubClient github, Clock clock, Executor background, Executor fx) {
         this.session = Objects.requireNonNull(session, "session");
         ManageOllamaSettings settings = new ManageOllamaSettings(session, checkOllama);
         // Checking stores what was typed first, so the banner and later LLM requests use the same endpoint.
@@ -52,12 +58,15 @@ public final class MainViewModel {
         this.githubImport = new GitHubImportViewModel(
                 new ImportRepositories(session.transactions(), github, account, session.evidence()), background, fx,
                 evidence::load);
+        this.jobs = new JobsViewModel(new ManageJobs(session.transactions(), session.jobs(), session.duplicates()),
+                new JobIntake(session.transactions(), session.jobs(), session.duplicates(), clock), clock.getZone());
     }
 
     /** Loads the views and checks Ollama at the stored address and model. */
     public void start() {
         evidence.load();
         profile.load();
+        jobs.load();
         githubSettings.load();
         ollama.check();
     }
@@ -84,6 +93,10 @@ public final class MainViewModel {
 
     public GitHubImportViewModel githubImport() {
         return githubImport;
+    }
+
+    public JobsViewModel jobs() {
+        return jobs;
     }
 
     public String folderText() {

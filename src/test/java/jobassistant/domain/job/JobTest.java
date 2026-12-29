@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** The job record that repositories store. Normalization and deduplication come in phase 12. */
+/** The job record that repositories store. Normalization and deduplication have their own tests. */
 @Tag("unit")
 @Tag("SRS-17")
 @DisplayName("Job")
@@ -31,8 +31,8 @@ class JobTest {
                 .url(URI.create("https://jobs.example.com/1")).description("Build APIs.")
                 .discoveredAt(found).deadline(LocalDate.of(2027, 1, 10)).build();
 
-        assertThat(job.title()).isEqualTo("Backend Developer");
-        assertThat(job.company()).isEqualTo("Acme Corp");
+        assertThat(job.title()).hasValue("Backend Developer");
+        assertThat(job.company()).hasValue("Acme Corp");
         assertThat(job.location()).hasValue("Manila");
         assertThat(job.url()).hasValue(URI.create("https://jobs.example.com/1"));
         assertThat(job.description()).isEqualTo("Build APIs.");
@@ -56,12 +56,32 @@ class JobTest {
     }
 
     @Test
-    @DisplayName("text is trimmed and a blank company is refused")
+    @DisplayName("text is trimmed, a blank title or company is not stated, and a blank description is refused")
     void textIsChecked() {
-        assertThat(aJob().company("  Acme Corp ").build().company()).isEqualTo("Acme Corp");
-        assertThatThrownBy(() -> aJob().company(" ").build())
+        assertThat(aJob().company("  Acme Corp ").build().company()).hasValue("Acme Corp");
+        assertThat(aJob().company(" ").title("").build().company()).isEmpty();
+        assertThatThrownBy(() -> aJob().description(" ").build())
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("The company must not be blank");
+                .hasMessage("The description must not be blank");
+    }
+
+    @Test
+    @Tag("SRS-19")
+    @DisplayName("filling from another job takes only what this job does not state")
+    void filledFrom() {
+        Job kept = aJob().url("https://a.example/1").build();
+        Job other = aJob().url("https://b.example/9").location("Manila").deadline(LocalDate.of(2027, 1, 31))
+                .arrangement(WorkArrangement.REMOTE).minimumYears(3).description("Other text.").build();
+
+        Job filled = kept.filledFrom(other);
+
+        assertThat(filled.id()).isEqualTo(kept.id());
+        assertThat(filled.url()).isEqualTo(kept.url());
+        assertThat(filled.description()).isEqualTo(kept.description());
+        assertThat(filled.location()).hasValue("Manila");
+        assertThat(filled.deadline()).hasValue(LocalDate.of(2027, 1, 31));
+        assertThat(filled.arrangement()).isEqualTo(WorkArrangement.REMOTE);
+        assertThat(filled.minimumYears()).hasValue(3);
     }
 
     @ParameterizedTest(name = "refuses {0}")

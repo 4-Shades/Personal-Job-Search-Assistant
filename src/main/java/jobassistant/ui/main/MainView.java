@@ -10,6 +10,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import jobassistant.ui.FilePicker;
 import jobassistant.ui.github.GitHubViews;
+import jobassistant.ui.jobs.JobsView;
 import jobassistant.ui.knowledge.EvidenceView;
 import jobassistant.ui.profile.ProfileView;
 import jobassistant.ui.setup.OllamaCheckView;
@@ -37,6 +38,7 @@ public final class MainView {
                 tab("knowledgeTab", "Knowledge base", new EvidenceView(model.evidence(), model.importer(), importPicker,
                         GitHubViews.picker(model.githubImport())).root()),
                 tab("profileTab", "Profile", new ProfileView(model.profile()).root()),
+                tab("jobsTab", "Jobs", new JobsView(model.jobs()).root()),
                 tab("settingsTab", "Settings", settings));
         tabs.setId("mainTabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);

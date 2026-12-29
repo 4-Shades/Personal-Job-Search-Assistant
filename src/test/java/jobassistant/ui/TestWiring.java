@@ -30,6 +30,7 @@ final class TestWiring {
                 root.resolve("data"),
                 new DocumentFileReader(),
                 owner -> Optional.empty(),
-                new GitHubApiClient(new RecordingHttpGateway(), Clock.systemUTC()));
+                new GitHubApiClient(new RecordingHttpGateway(), Clock.systemUTC()),
+                Clock.systemDefaultZone());
     }
 }

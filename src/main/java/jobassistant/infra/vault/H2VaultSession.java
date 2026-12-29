@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 import jobassistant.app.port.CredentialStore;
 import jobassistant.app.port.DocumentStore;
+import jobassistant.app.port.DuplicateReviews;
 import jobassistant.app.port.EvidenceRepository;
 import jobassistant.app.port.JobRepository;
 import jobassistant.app.port.ProfileRepository;
@@ -15,6 +16,7 @@ import jobassistant.app.port.Transactions;
 import jobassistant.app.port.VaultSession;
 import jobassistant.infra.persistence.JdbcCredentialStore;
 import jobassistant.infra.persistence.JdbcDocumentStore;
+import jobassistant.infra.persistence.JdbcDuplicateReviews;
 import jobassistant.infra.persistence.JdbcEvidenceRepository;
 import jobassistant.infra.persistence.JdbcJobRepository;
 import jobassistant.infra.persistence.JdbcProfileRepository;
@@ -32,6 +34,7 @@ final class H2VaultSession implements VaultSession {
     private final EvidenceRepository evidence;
     private final ProfileRepository profile;
     private final JobRepository jobs;
+    private final DuplicateReviews duplicates;
     private final TargetsRepository targets;
     private final DocumentStore documents;
     private final CredentialStore credentials;
@@ -44,6 +47,7 @@ final class H2VaultSession implements VaultSession {
         this.evidence = new JdbcEvidenceRepository(transactions, Clock.systemUTC());
         this.profile = new JdbcProfileRepository(transactions);
         this.jobs = new JdbcJobRepository(transactions);
+        this.duplicates = new JdbcDuplicateReviews(transactions);
         this.targets = new JdbcTargetsRepository(transactions);
         this.documents = new JdbcDocumentStore(transactions, Clock.systemUTC());
         this.credentials = new JdbcCredentialStore(transactions, Clock.systemUTC());
@@ -77,6 +81,11 @@ final class H2VaultSession implements VaultSession {
     @Override
     public JobRepository jobs() {
         return jobs;
+    }
+
+    @Override
+    public DuplicateReviews duplicates() {
+        return duplicates;
     }
 
     @Override

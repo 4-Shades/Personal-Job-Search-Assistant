@@ -29,7 +29,8 @@ class MainViewModelTest {
 
     private MainViewModel open() {
         MainViewModel model = new MainViewModel(session, new CheckOllama(health), StubDocumentReader.withText(""),
-                new GitHubApiClient(new RecordingHttpGateway(), Clock.systemUTC()), Runnable::run, Runnable::run);
+                new GitHubApiClient(new RecordingHttpGateway(), Clock.systemUTC()), Clock.systemDefaultZone(),
+                Runnable::run, Runnable::run);
         model.start();
         return model;
     }

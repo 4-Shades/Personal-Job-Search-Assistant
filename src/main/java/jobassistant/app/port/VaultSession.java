@@ -18,6 +18,8 @@ public interface VaultSession extends AutoCloseable {
 
     JobRepository jobs();
 
+    DuplicateReviews duplicates();
+
     TargetsRepository targets();
 
     DocumentStore documents();

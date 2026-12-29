@@ -2,6 +2,7 @@ package jobassistant.infra.persistence;
 
 import static jobassistant.testfixtures.JobBuilder.aJob;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -101,6 +102,63 @@ class JdbcJobRepositoryIT {
         save(corrected);
 
         assertThat(load(job).requirements()).containsExactly(REQUIREMENTS.get(0));
+    }
+
+    @Test
+    @Tag("SRS-22")
+    @DisplayName("a job that states no title or company is loaded as not stated")
+    void noTitleOrCompany() {
+        Job job = Job.builder().source("Manual").description("Build APIs.")
+                .discoveredAt(java.time.Instant.parse("2026-12-29T09:30:00Z")).build();
+
+        save(job);
+
+        assertThat(load(job)).isEqualTo(job);
+        assertThat(load(job).title()).isEmpty();
+        assertThat(load(job).company()).isEmpty();
+    }
+
+    @Test
+    @Tag("SRS-18")
+    @DisplayName("the normalized URL is stored with the job")
+    void storesNormalizedUrl() {
+        save(aJob().url("HTTPS://Jobs.Example.com/123/?utm_source=feed").build());
+
+        String stored = transactions.inTransaction(() -> Jdbc.call(() -> {
+            try (var select = transactions.connection().prepareStatement("SELECT normalized_url FROM job");
+                    var rows = select.executeQuery()) {
+                rows.next();
+                return rows.getString(1);
+            }
+        }));
+        assertThat(stored).isEqualTo("https://jobs.example.com/123");
+    }
+
+    @Test
+    @Tag("SRS-18")
+    @Tag("V12")
+    @DisplayName("a unique constraint on source identifier backs the rule, so a second writer cannot insert it too")
+    void uniqueSourceId() {
+        save(aJob().source("Example RSS", "rss-991").build());
+
+        assertThatThrownBy(() -> save(aJob().source("Example RSS", "rss-991").build()))
+                .isInstanceOf(PersistenceException.class);
+        save(aJob().source("Other Board", "rss-991").build());
+        assertThat(transactions.inTransaction(repository::findAll)).hasSize(2);
+    }
+
+    @Test
+    @Tag("SRS-18")
+    @Tag("V12")
+    @DisplayName("a unique constraint on normalized URL backs the rule, while jobs with no URL are not limited")
+    void uniqueNormalizedUrl() {
+        save(aJob().url("https://jobs.example.com/123").build());
+
+        assertThatThrownBy(() -> save(aJob().url("https://jobs.example.com/123/#apply").build()))
+                .isInstanceOf(PersistenceException.class);
+        save(aJob().build());
+        save(aJob().build());
+        assertThat(transactions.inTransaction(repository::findAll)).hasSize(3);
     }
 
     @Test

@@ -91,7 +91,7 @@ class CrashConsistencyIT {
             JdbcTransactions transactions = new JdbcTransactions(vault.dataSource());
             List<Job> jobs = transactions.inTransaction(new JdbcJobRepository(transactions)::findAll);
             assertThat(jobs).allSatisfy(job -> assertThat(job.requirements())
-                    .as(job.title())
+                    .as(job.title().orElse("untitled"))
                     .hasSize(CrashingWriter.REQUIREMENTS_PER_JOB));
             return jobs;
         }

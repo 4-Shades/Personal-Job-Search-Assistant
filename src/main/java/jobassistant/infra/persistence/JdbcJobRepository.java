@@ -26,7 +26,8 @@ import jobassistant.domain.job.WorkArrangement;
 /**
  * Jobs in the {@code job} table and their requirements in {@code job_requirement}. Saving a job
  * replaces its requirements in the same transaction. A NULL column means not stated (SRS-22).
- * {@code normalized_url} is filled by job intake in phase 12.
+ * {@code normalized_url} holds {@link Job#normalizedUrl()}; its unique constraint and the one on
+ * source and source identifier back deduplication (SRS-18, V12).
  */
 public final class JdbcJobRepository implements JobRepository {
 
@@ -47,21 +48,22 @@ public final class JdbcJobRepository implements JobRepository {
             try (PreparedStatement update = transactions.connection().prepareStatement("""
                     UPDATE job SET source = ?, source_job_id = ?, company = ?, position_title = ?, location = ?,
                         url = ?, description = ?, work_arrangement = ?, minimum_years = ?, deadline = ?,
-                        posted_on = ?, discovered_at = ?, analysis_state = ?
+                        posted_on = ?, discovered_at = ?, analysis_state = ?, normalized_url = ?
                     WHERE id = ?
                     """)) {
                 bind(update, job);
-                update.setObject(14, job.id().value());
+                update.setObject(15, job.id().value());
                 updated = update.executeUpdate();
             }
             if (updated == 0) {
                 try (PreparedStatement insert = transactions.connection().prepareStatement("""
                         INSERT INTO job (source, source_job_id, company, position_title, location, url, description,
-                            work_arrangement, minimum_years, deadline, posted_on, discovered_at, analysis_state, id)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            work_arrangement, minimum_years, deadline, posted_on, discovered_at, analysis_state,
+                            normalized_url, id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                         """)) {
                     bind(insert, job);
-                    insert.setObject(14, job.id().value());
+                    insert.setObject(15, job.id().value());
                     insert.executeUpdate();
                 }
             }
@@ -149,12 +151,12 @@ public final class JdbcJobRepository implements JobRepository {
         });
     }
 
-    /** Parameters 1 to 13, in the order of the UPDATE and INSERT statements. */
+    /** Parameters 1 to 14, in the order of the UPDATE and INSERT statements. */
     private static void bind(PreparedStatement statement, Job job) throws SQLException {
         statement.setString(1, job.source());
         statement.setString(2, job.sourceJobId().orElse(null));
-        statement.setString(3, job.company());
-        statement.setString(4, job.title());
+        statement.setString(3, job.company().orElse(null));
+        statement.setString(4, job.title().orElse(null));
         statement.setString(5, job.location().orElse(null));
         statement.setString(6, job.url().map(URI::toString).orElse(null));
         statement.setString(7, job.description());
@@ -168,6 +170,7 @@ public final class JdbcJobRepository implements JobRepository {
         statement.setObject(11, job.postedOn().orElse(null), Types.DATE);
         statement.setObject(12, Jdbc.utc(job.discoveredAt()));
         statement.setString(13, job.analysisState().name());
+        statement.setString(14, job.normalizedUrl().orElse(null));
     }
 
     private static List<Job.Builder> readJobs(PreparedStatement select) throws SQLException {

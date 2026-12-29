@@ -30,7 +30,7 @@ final class TestVaults {
     static final String PRODUCTION = "classpath:db/migration";
 
     /** The schema version of a vault created by the current application. */
-    static final String CURRENT_VERSION = "5";
+    static final String CURRENT_VERSION = "6";
 
     static final String UPGRADE = "classpath:db/migration-test/upgrade";
     static final String FAILING = "classpath:db/migration-test/failing";

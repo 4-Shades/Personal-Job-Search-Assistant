@@ -37,11 +37,12 @@ These are the replaceable parts named in SRS 1.3, plus the extra seams needed to
 | `HttpGateway` (done, phase 11) | `JdkHttpGateway` (java.net.http) | `RecordingHttpGateway` | No request to unpermitted sources (V6), no candidate data leaves (V8), rate limits, 429 handling, only selected repositories read (SRS-5) |
 | `GitHubClient` (done, phase 11) | `GitHubApiClient` over `HttpGateway` | The real adapter with `RecordingHttpGateway` and `GitHubFixtures` | Selected repositories only, token handling, rate limits |
 | `CredentialStore` (done, phase 11) | `JdbcCredentialStore` | `InMemoryCredentialStore` | Tokens kept in the vault only (SRS-85) |
+| `JobRepository`, `DuplicateReviews` (done, phase 12) | `JdbcJobRepository`, `JdbcDuplicateReviews` | `InMemoryJobRepository` (refuses a repeated source identifier or URL like the unique constraints), `InMemoryDuplicateReviews` | Intake, deduplication, "Not a duplicate" and merge |
 | `LlmClient` | `OllamaLlmClient` (LangChain4j) | `ScriptedLlmClient` (queue of responses, records prompts) | Retry count, prompt contents, injection handling |
 | `EmbeddingModel` | Ollama or in-process (SRS 4.3, open) | `HashEmbeddingModel` (deterministic vectors) | Retrieval without a model |
 | `EvidenceRetriever` | `InMemoryEvidenceIndex` | The real one with `HashEmbeddingModel` | Index updates on edit and delete |
 | `DocumentExporter` | `DocxExporter`, `PdfExporter` | `CapturingExporter` | Export blocked on flagged claims |
-| `Clock` | `Clock.systemDefaultZone()` | `MutableClock` | Schedules, reminders, missed reminders |
+| `Clock` (date found, phase 12) | `Clock.systemDefaultZone()` | `Clock.fixed`, `SteppingClock` (one minute per read); `MutableClock` later | Date found in the user's zone; schedules, reminders, missed reminders |
 | `Notifier` | `TrayNotifier`, `EmailNotifier` | `RecordingNotifier` | Failure and reminder notifications |
 | `VaultLock` | `FileChannelVaultLock` | `InMemoryVaultLock` | Single writer (V12) |
 | `BrowserLauncher` | `DesktopBrowserLauncher` | `RecordingBrowserLauncher` | Manual submission opens the page |
@@ -203,31 +204,33 @@ class MatchScorerTest {
 
 ### 6.3 Deduplication (`domain.job.JobDeduplicator`)
 
-- [ ] same source and source identifier → duplicate, not stored (V3)
-- [ ] same normalized URL from a different source → duplicate (SRS-18)
-- [ ] URLs differing only by scheme case, host case, trailing slash, fragment or `utm_*` parameters are equal (assumption A4)
-- [ ] URLs differing by path or a meaningful query parameter are different
-- [ ] same company, position and location with a different URL → stored and flagged as possible duplicate (SRS-19)
-- [ ] company, position and location compare case-insensitively with collapsed whitespace (assumption A5)
-- [ ] same company and position in a different location → not flagged
-- [ ] a listing with no URL and no source identifier falls back to the possible-duplicate check only
-- [ ] a flag the user dismissed as "Not a duplicate" is not raised again for that pair
-- [ ] (integration) a unique constraint on source identifier and on normalized URL backs the rule, so two concurrent writers cannot both insert (V12)
+All checked in phase 12 (`JobDeduplicatorTest`, `JobUrlsTest`, `JobIntakeTest`, `ManageJobsTest`, `JdbcJobRepositoryIT`, `DuplicateImportIT`; decision 0008).
+
+- [x] same source and source identifier → duplicate, not stored (V3)
+- [x] same normalized URL from a different source → duplicate (SRS-18)
+- [x] URLs differing only by scheme case, host case, trailing slash, fragment or `utm_*` parameters are equal (assumption A4)
+- [x] URLs differing by path or a meaningful query parameter are different
+- [x] same company, position and location with a different URL → stored and flagged as possible duplicate (SRS-19)
+- [x] company, position and location compare case-insensitively with collapsed whitespace (assumption A5)
+- [x] same company and position in a different location → not flagged
+- [x] a listing with no URL and no source identifier falls back to the possible-duplicate check only
+- [x] a flag the user dismissed as "Not a duplicate" is not raised again for that pair
+- [x] (integration) a unique constraint on source identifier and on normalized URL backs the rule, so two concurrent writers cannot both insert (V12)
+- [x] a job that does not state its company, position or location is not flagged (decision 0008)
+- [x] a listing merged away by the user is a duplicate of the job it was merged into when fetched again (decision 0008)
 
 ```java
 @Test
 @Tag("SRS-18") @Tag("V3")
 @DisplayName("the same listing imported twice yields one job")
 void sameListingTwiceYieldsOneJob() {
-    var store = new InMemoryJobStore();
-    var intake = new JobIntake(store, new JobDeduplicator());
-    var listing = aListing().source("Example RSS").sourceId("rss-991").build();
+    Listing listing = aListing().source("Example RSS", "rss-991").build();
 
-    intake.accept(listing);
+    IntakeOutcome first = intake.accept(listing);
     IntakeOutcome second = intake.accept(listing);
 
     assertThat(store.all()).hasSize(1);
-    assertThat(second).isEqualTo(IntakeOutcome.DUPLICATE);
+    assertThat(second).isEqualTo(new IntakeOutcome.Duplicate(((IntakeOutcome.Saved) first).job()));
 }
 ```
 
@@ -379,6 +382,7 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `LogRedactionIT` | Run import, analysis, generation and export with a known name and email; log files contain neither | 87 |
 | `CredentialStorageIT` (done, phase 11) | A saved token appears in the vault and in no file outside it | 85 |
 | `JdkHttpGatewayIT`, `JdbcCredentialStoreIT` (done, phase 11) | Headers, status and UTF-8 body against a local server, and no reply as a failure; credentials saved, replaced and deleted (migration V5) | 84, 85 |
+| `JdbcJobRepositoryIT` (constraints added in phase 12), `JdbcDuplicateReviewsIT`, `DuplicateImportIT` (done, phase 12) | The normalized URL is stored; a repeated source identifier or normalized URL is refused by the vault; "Not a duplicate" pairs and merged identities round-trip and go with their job (migration V6); V3 across a lock and unlock | 18, 19, 22, V3, V12 |
 | `DeleteAllDataIT` (P2) | After delete, no file in the data folder contains seeded data, and the index is empty | 81, V9 |
 | `BackupRestoreIT` (P2) | Back up, delete an item, restore, item returns | 82 |
 
@@ -410,7 +414,8 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 - [ ] a task longer than 5 s shows progress, and the list still scrolls meanwhile (SRS-70, SRS-71)
 - [x] knowledge base view lists, filters, adds, edits, confirms and deletes evidence, showing source and status on every row; delete asks first (SRS-1, SRS-8 to SRS-10) (phase 9: `EvidenceViewModelTest`)
 - [x] profile form adds, edits and removes employment, education and certifications, and saves target roles, locations and work arrangements (SRS-12, SRS-30) (phase 9: `ProfileViewModelTest`)
-- [ ] every main view and action is reachable with Tab, arrows and Enter (SRS-72) (phase 9: knowledge base and profile done in `KnowledgeBaseFlowTest`; the later views add theirs)
+- [ ] every main view and action is reachable with Tab, arrows and Enter (SRS-72) (phase 9: knowledge base and profile done in `KnowledgeBaseFlowTest`; phase 12: pasting a job and resolving a flag in `JobIntakeFlowTest`; the later views add theirs)
+- [x] pasting a job saves it, a repeat selects the existing job instead, and a possible duplicate shows "Not a duplicate" and "Merge" (SRS-13, SRS-18, SRS-19) (phase 12: `JobsViewModelTest`)
 - [ ] the weights form shows the running total and refuses to save unless it is 1.00 (SRS-29)
 - [x] the Ollama banner shows setup steps when the health check fails (SRS-3) (phase 8: `MainViewModelTest`, `AppFlowTest`)
 - [x] first run goes through setup with Ollama down, and a later run unlocks after refusing a wrong passphrase (SRS-57, SRS-58, V14) (phase 8: `AppFlowTest`)
@@ -423,7 +428,7 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 |---|---|---|
 | V1 Claim traceability | `ClaimTraceabilityLlmTest` plus manual inspection of the 10 resumes | llm, inspection |
 | V2 Missing qualification | `MissingQualificationAcceptanceTest` | acceptance |
-| V3 Duplicate import | `JobDeduplicatorTest`, `DuplicateImportAcceptanceTest` | unit, acceptance |
+| V3 Duplicate import | `JobDeduplicatorTest`, `JobIntakeTest`, `DuplicateImportIT` (real vault, default build); discovery adds its own in phase 13 | unit, integration |
 | V4 Approval gate | `ApprovalGateTest`, `SubmitApplicationTest` | unit, use case |
 | V5 Prompt injection | `AnalyzeJobTest` (prompt shape), `PromptInjectionLlmTest` | use case, llm |
 | V6 Source permission | `DiscoverJobsTest` with `RecordingHttpGateway` | use case |

@@ -12,15 +12,16 @@ import java.util.Set;
 
 /**
  * A stored job: the normalized listing fields of SRS-17, what extraction found (SRS-21) and
- * its requirements. An empty value means the job does not state it (SRS-22). Normalization and
- * deduplication come in phase 12.
+ * its requirements. An empty value means the job does not state it (SRS-22). A pasted job may
+ * state only its description. {@link ListingNormalizer} builds jobs from listings and
+ * {@link JobDeduplicator} decides which are duplicates.
  */
 public record Job(
         JobId id,
         String source,
         Optional<String> sourceJobId,
-        String title,
-        String company,
+        Optional<String> title,
+        Optional<String> company,
         Optional<String> location,
         Optional<URI> url,
         String description,
@@ -33,15 +34,21 @@ public record Job(
         List<JobRequirement> requirements) {
 
     public static final int MAX_YEARS = 40;
+    public static final int MAX_URL_LENGTH = 2000;
 
     public Job {
         Objects.requireNonNull(id, "id");
         source = Text.required(source, "source", 200);
         sourceJobId = Text.optional(sourceJobId, "source job id", 500);
-        title = Text.required(title, "title", 300);
-        company = Text.required(company, "company", 300);
+        title = Text.optional(title, "title", 300);
+        company = Text.optional(company, "company", 300);
         location = Text.optional(location, "location", 300);
         Objects.requireNonNull(url, "url");
+        url.ifPresent(address -> {
+            if (address.toString().length() > MAX_URL_LENGTH) {
+                throw new IllegalArgumentException("The URL must not be longer than " + MAX_URL_LENGTH + " characters");
+            }
+        });
         description = Text.required(description, "description", Integer.MAX_VALUE);
         Objects.requireNonNull(arrangement, "arrangement");
         Objects.requireNonNull(minimumYears, "minimumYears");
@@ -74,14 +81,32 @@ public record Job(
                 minimumYears, deadline, postedOn, discoveredAt, state, newRequirements);
     }
 
+    /** The URL in the form used to compare jobs (SRS-18, assumption A4); not stated without a URL. */
+    public Optional<String> normalizedUrl() {
+        return url.map(JobUrls::normalize);
+    }
+
+    /**
+     * This job, with each value it does not state taken from the other job: what "Merge" keeps
+     * (SRS-19). Identity, source, description, date found and requirements stay this job's.
+     */
+    public Job filledFrom(Job other) {
+        Objects.requireNonNull(other, "other");
+        return new Job(id, source, sourceJobId, title.or(other::title), company.or(other::company),
+                location.or(other::location), url.or(other::url), description,
+                arrangement == WorkArrangement.NOT_STATED ? other.arrangement : arrangement,
+                minimumYears.isPresent() ? minimumYears : other.minimumYears,
+                deadline.or(other::deadline), postedOn.or(other::postedOn), discoveredAt, analysisState, requirements);
+    }
+
     /** Builds a job. Anything not set is not stated; the id is random unless set. */
     public static final class Builder {
 
         private JobId id = JobId.random();
         private String source;
         private Optional<String> sourceJobId = Optional.empty();
-        private String title;
-        private String company;
+        private Optional<String> title = Optional.empty();
+        private Optional<String> company = Optional.empty();
         private Optional<String> location = Optional.empty();
         private Optional<URI> url = Optional.empty();
         private String description;
@@ -112,12 +137,12 @@ public record Job(
         }
 
         public Builder title(String title) {
-            this.title = title;
+            this.title = Optional.ofNullable(title);
             return this;
         }
 
         public Builder company(String company) {
-            this.company = company;
+            this.company = Optional.ofNullable(company);
             return this;
         }
 

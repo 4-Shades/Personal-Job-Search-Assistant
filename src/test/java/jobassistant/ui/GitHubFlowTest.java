@@ -70,7 +70,7 @@ class GitHubFlowTest {
         waitForFxEvents();
 
         Keys.tabTo(robot, stage, "#mainTabs");
-        robot.type(KeyCode.RIGHT, 2);
+        robot.type(KeyCode.RIGHT, 3);
         Keys.tabTo(robot, stage, "#githubUser");
         robot.write(GitHubFixtures.USER);
         Keys.tabTo(robot, stage, "#githubToken");
@@ -79,7 +79,7 @@ class GitHubFlowTest {
         robot.type(KeyCode.SPACE);
 
         Keys.tabTo(robot, stage, "#mainTabs");
-        robot.type(KeyCode.LEFT, 2);
+        robot.type(KeyCode.LEFT, 3);
         Keys.tabTo(robot, stage, "#githubImport");
         robot.type(KeyCode.SPACE);
         Keys.tabTo(robot, stage, "#loadRepositories");
