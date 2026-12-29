@@ -2,12 +2,15 @@ package jobassistant.ui.main;
 
 import java.util.Objects;
 import java.util.concurrent.Executor;
+import jobassistant.app.importing.ImportDocument;
 import jobassistant.app.knowledge.ManageEvidence;
 import jobassistant.app.knowledge.ManageProfile;
+import jobassistant.app.port.DocumentReader;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.setup.CheckOllama;
 import jobassistant.app.setup.ManageOllamaSettings;
 import jobassistant.ui.knowledge.EvidenceViewModel;
+import jobassistant.ui.knowledge.ImportViewModel;
 import jobassistant.ui.profile.ProfileViewModel;
 import jobassistant.ui.setup.OllamaCheckViewModel;
 
@@ -21,8 +24,10 @@ public final class MainViewModel {
     private final OllamaCheckViewModel ollama;
     private final EvidenceViewModel evidence;
     private final ProfileViewModel profile;
+    private final ImportViewModel importer;
 
-    public MainViewModel(VaultSession session, CheckOllama checkOllama, Executor background, Executor fx) {
+    public MainViewModel(VaultSession session, CheckOllama checkOllama, DocumentReader documentReader,
+            Executor background, Executor fx) {
         this.session = Objects.requireNonNull(session, "session");
         ManageOllamaSettings settings = new ManageOllamaSettings(session, checkOllama);
         // Checking stores what was typed first, so the banner and later LLM requests use the same endpoint.
@@ -30,6 +35,11 @@ public final class MainViewModel {
         this.evidence = new EvidenceViewModel(new ManageEvidence(session.transactions(), session.evidence()));
         this.profile = new ProfileViewModel(
                 new ManageProfile(session.transactions(), session.profile(), session.targets()));
+        this.importer = new ImportViewModel(new ImportDocument(session.transactions(), documentReader,
+                session.documents(), session.evidence(), session.profile()), background, fx, imported -> {
+                    evidence.load();
+                    profile.offer(imported.suggestions());
+                });
     }
 
     /** Loads the views and checks Ollama at the stored address and model. */
@@ -49,6 +59,10 @@ public final class MainViewModel {
 
     public ProfileViewModel profile() {
         return profile;
+    }
+
+    public ImportViewModel importer() {
+        return importer;
     }
 
     public String folderText() {

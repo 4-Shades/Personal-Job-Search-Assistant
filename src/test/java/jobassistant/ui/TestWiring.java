@@ -1,12 +1,17 @@
 package jobassistant.ui;
 
 import java.nio.file.Path;
+import java.util.Optional;
+import jobassistant.infra.document.DocumentFileReader;
 import jobassistant.infra.config.PropertiesAppConfigStore;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.testfixtures.StubOllamaHealth;
 import jobassistant.testfixtures.VaultFixture;
 
-/** Real vaults and config in temporary folders, a stub for Ollama, and work run on the calling thread. */
+/**
+ * Real vaults, config and document reader in temporary folders, a stub for Ollama, no file picked,
+ * and work run on the calling thread.
+ */
 final class TestWiring {
 
     private TestWiring() {
@@ -19,6 +24,8 @@ final class TestWiring {
                 health,
                 Runnable::run,
                 Runnable::run,
-                root.resolve("data"));
+                root.resolve("data"),
+                new DocumentFileReader(),
+                owner -> Optional.empty());
     }
 }

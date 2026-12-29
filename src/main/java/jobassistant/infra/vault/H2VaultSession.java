@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
+import jobassistant.app.port.DocumentStore;
 import jobassistant.app.port.EvidenceRepository;
 import jobassistant.app.port.JobRepository;
 import jobassistant.app.port.ProfileRepository;
@@ -11,6 +12,7 @@ import jobassistant.app.port.SettingsRepository;
 import jobassistant.app.port.TargetsRepository;
 import jobassistant.app.port.Transactions;
 import jobassistant.app.port.VaultSession;
+import jobassistant.infra.persistence.JdbcDocumentStore;
 import jobassistant.infra.persistence.JdbcEvidenceRepository;
 import jobassistant.infra.persistence.JdbcJobRepository;
 import jobassistant.infra.persistence.JdbcProfileRepository;
@@ -29,6 +31,7 @@ final class H2VaultSession implements VaultSession {
     private final ProfileRepository profile;
     private final JobRepository jobs;
     private final TargetsRepository targets;
+    private final DocumentStore documents;
 
     H2VaultSession(Path dataFolder, H2Vault vault) {
         this.dataFolder = Objects.requireNonNull(dataFolder, "dataFolder");
@@ -39,6 +42,7 @@ final class H2VaultSession implements VaultSession {
         this.profile = new JdbcProfileRepository(transactions);
         this.jobs = new JdbcJobRepository(transactions);
         this.targets = new JdbcTargetsRepository(transactions);
+        this.documents = new JdbcDocumentStore(transactions, Clock.systemUTC());
     }
 
     @Override
@@ -74,6 +78,11 @@ final class H2VaultSession implements VaultSession {
     @Override
     public TargetsRepository targets() {
         return targets;
+    }
+
+    @Override
+    public DocumentStore documents() {
+        return documents;
     }
 
     @Override

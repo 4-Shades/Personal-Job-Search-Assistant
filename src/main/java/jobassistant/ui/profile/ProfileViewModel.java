@@ -29,6 +29,7 @@ import jobassistant.domain.profile.Certification;
 import jobassistant.domain.profile.Education;
 import jobassistant.domain.profile.Employment;
 import jobassistant.domain.profile.JobTargets;
+import jobassistant.domain.profile.ProfileSuggestion;
 import jobassistant.domain.profile.StructuredField;
 
 /**
@@ -88,6 +89,8 @@ public final class ProfileViewModel {
     private final StringProperty locations = new SimpleStringProperty("");
     private final Map<WorkArrangement, BooleanProperty> arrangements = new EnumMap<>(WorkArrangement.class);
     private final StringProperty targetsMessage = new SimpleStringProperty("");
+    private final ObservableList<SuggestionRow> suggestions = FXCollections.observableArrayList();
+    private final ObjectProperty<SuggestionRow> selectedSuggestion = new SimpleObjectProperty<>();
 
     public ProfileViewModel(ManageProfile manage) {
         this.manage = Objects.requireNonNull(manage, "manage");
@@ -175,6 +178,49 @@ public final class ProfileViewModel {
 
     public StringProperty targetsMessage() {
         return targetsMessage;
+    }
+
+    /** Suggestions from imports, waiting for the user (SRS-12). */
+    public ObservableList<SuggestionRow> suggestions() {
+        return suggestions;
+    }
+
+    public ObjectProperty<SuggestionRow> selectedSuggestion() {
+        return selectedSuggestion;
+    }
+
+    /** Lists suggestions not already listed. They are kept until accepted or dismissed, while the vault is open. */
+    public void offer(List<ProfileSuggestion> offered) {
+        for (ProfileSuggestion suggestion : offered) {
+            boolean listed = suggestions.stream().anyMatch(row -> row.suggestion().field().equals(suggestion.field()));
+            if (!listed) {
+                suggestions.add(SuggestionRow.of(suggestion));
+            }
+        }
+    }
+
+    /** Adds the selected suggestion's field to the profile. */
+    public void acceptSuggestion() {
+        SuggestionRow row = selectedSuggestion.get();
+        if (row != null) {
+            change(() -> manage.accept(row.suggestion(), UserEdit.fromUserAction()), false);
+            if (error.get().isEmpty()) {
+                dropSuggestion(row);
+            }
+        }
+    }
+
+    /** Drops the selected suggestion without changing the profile. */
+    public void dismissSuggestion() {
+        SuggestionRow row = selectedSuggestion.get();
+        if (row != null) {
+            dropSuggestion(row);
+        }
+    }
+
+    private void dropSuggestion(SuggestionRow row) {
+        suggestions.remove(row);
+        selectedSuggestion.set(null);
     }
 
     /** Clears the selection and the form for a new field. */

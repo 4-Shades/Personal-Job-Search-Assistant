@@ -95,7 +95,28 @@ public final class ProfileView {
         targetsMessage.setId("targetsMessage");
         targetsMessage.textProperty().bind(model.targetsMessage());
 
+        ListView<SuggestionRow> suggestionList = new ListView<>(model.suggestions());
+        suggestionList.setId("profileSuggestions");
+        suggestionList.setPrefHeight(100);
+        suggestionList.getSelectionModel().selectedItemProperty()
+                .addListener((observable, old, row) -> model.selectedSuggestion().set(row));
+        model.selectedSuggestion().addListener((observable, old, row) -> {
+            if (row == null) {
+                suggestionList.getSelectionModel().clearSelection();
+            }
+        });
+        Button accept = button("acceptSuggestion", "Add to profile", model::acceptSuggestion);
+        accept.disableProperty().bind(model.selectedSuggestion().isNull());
+        Button dismiss = button("dismissSuggestion", "Dismiss", model::dismissSuggestion);
+        dismiss.disableProperty().bind(model.selectedSuggestion().isNull());
+        VBox suggestionBox = new VBox(6, heading("Suggested from imports"),
+                new Label("Check each one. Nothing joins your profile until you add it."),
+                suggestionList, new HBox(8, accept, dismiss));
+        suggestionBox.visibleProperty().bind(javafx.beans.binding.Bindings.isNotEmpty(model.suggestions()));
+        suggestionBox.managedProperty().bind(suggestionBox.visibleProperty());
+
         VBox content = new VBox(8,
+                suggestionBox,
                 heading("Work history, education and certifications"),
                 new Label("Only you can change these. Imports offer them as suggestions."),
                 list, form, new HBox(8, add, save, remove, newField), error,

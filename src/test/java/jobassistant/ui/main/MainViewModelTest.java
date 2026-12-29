@@ -8,6 +8,7 @@ import jobassistant.app.port.OllamaStatus;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.setup.CheckOllama;
 import jobassistant.testfixtures.FakeVaults;
+import jobassistant.testfixtures.StubDocumentReader;
 import jobassistant.testfixtures.StubOllamaHealth;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -24,7 +25,8 @@ class MainViewModelTest {
     private final StubOllamaHealth health = StubOllamaHealth.modelMissing();
 
     private MainViewModel open() {
-        MainViewModel model = new MainViewModel(session, new CheckOllama(health), Runnable::run, Runnable::run);
+        MainViewModel model = new MainViewModel(session, new CheckOllama(health), StubDocumentReader.withText(""),
+                Runnable::run, Runnable::run);
         model.start();
         return model;
     }

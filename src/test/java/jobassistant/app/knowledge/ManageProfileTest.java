@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Set;
+import jobassistant.domain.evidence.EvidenceSource;
 import jobassistant.domain.job.WorkArrangement;
+import jobassistant.domain.profile.ProfileSuggestion;
 import jobassistant.domain.profile.Employment;
 import jobassistant.domain.profile.JobTargets;
 import jobassistant.testfixtures.ImmediateTransactions;
@@ -44,6 +46,15 @@ class ManageProfileTest {
         manage.add(BETA, UserEditFixture.token());
         manage.remove(corrected, UserEditFixture.token());
         assertThat(manage.profile().fields()).containsExactly(BETA);
+    }
+
+    @Test
+    @Tag("SRS-12")
+    @DisplayName("accepting a suggestion adds its field to the profile")
+    void acceptsSuggestion() {
+        manage.accept(new ProfileSuggestion(ACME, EvidenceSource.document("resume.pdf")), UserEditFixture.token());
+
+        assertThat(profiles.load().fields()).containsExactly(ACME);
     }
 
     @Test

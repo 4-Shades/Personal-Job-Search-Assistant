@@ -8,6 +8,7 @@ import jobassistant.app.port.Transactions;
 import jobassistant.domain.UserEdit;
 import jobassistant.domain.profile.CandidateProfile;
 import jobassistant.domain.profile.JobTargets;
+import jobassistant.domain.profile.ProfileSuggestion;
 import jobassistant.domain.profile.StructuredField;
 
 /**
@@ -40,6 +41,11 @@ public final class ManageProfile {
 
     public CandidateProfile remove(StructuredField field, UserEdit edit) {
         return change(profile -> profile.remove(field, edit));
+    }
+
+    /** The user accepts a field an import suggested (SRS-12). */
+    public CandidateProfile accept(ProfileSuggestion suggestion, UserEdit edit) {
+        return change(profile -> profile.accept(suggestion, edit));
     }
 
     public JobTargets targets() {

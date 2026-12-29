@@ -6,7 +6,9 @@ import java.time.YearMonth;
 import java.util.List;
 import java.util.Set;
 import jobassistant.app.knowledge.ManageProfile;
+import jobassistant.domain.evidence.EvidenceSource;
 import jobassistant.domain.job.WorkArrangement;
+import jobassistant.domain.profile.ProfileSuggestion;
 import jobassistant.domain.profile.Certification;
 import jobassistant.domain.profile.Employment;
 import jobassistant.domain.profile.JobTargets;
@@ -160,6 +162,56 @@ class ProfileViewModelTest {
             model.saveChanges();
 
             assertThat(model.error().get()).isEqualTo("An employment can only be replaced by another employment");
+        }
+    }
+
+    @Nested
+    @Tag("SRS-12")
+    @Tag("SRS-10")
+    @DisplayName("Suggestions from imports")
+    class Suggestions {
+
+        private final Employment acme = Employment.between(
+                "Acme Corp", "Junior Developer", YearMonth.of(2025, 6), YearMonth.of(2026, 3));
+        private final ProfileSuggestion fromResume = new ProfileSuggestion(acme, EvidenceSource.document("resume.pdf"));
+
+        @Test
+        @DisplayName("Scenario: an imported employer is offered, and joins the profile only when accepted")
+        void acceptJoinsProfile() {
+            model.offer(List.of(fromResume));
+
+            assertThat(model.suggestions()).extracting(SuggestionRow::text)
+                    .containsExactly("Employment: Junior Developer at Acme Corp, 2025-06 to 2026-03 (from resume.pdf)");
+            assertThat(profiles.load().fields()).isEmpty();
+
+            model.selectedSuggestion().set(model.suggestions().get(0));
+            model.acceptSuggestion();
+
+            assertThat(profiles.load().fields()).containsExactly(acme);
+            assertThat(model.fields()).extracting(FieldRow::text)
+                    .containsExactly("Employment: Junior Developer at Acme Corp, 2025-06 to 2026-03");
+            assertThat(model.suggestions()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("dismissing a suggestion drops it and leaves the profile alone")
+        void dismiss() {
+            model.offer(List.of(fromResume));
+            model.selectedSuggestion().set(model.suggestions().get(0));
+
+            model.dismissSuggestion();
+
+            assertThat(model.suggestions()).isEmpty();
+            assertThat(profiles.load().fields()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("the same suggestion offered twice is listed once")
+        void offeredOnce() {
+            model.offer(List.of(fromResume));
+            model.offer(List.of(fromResume));
+
+            assertThat(model.suggestions()).hasSize(1);
         }
     }
 

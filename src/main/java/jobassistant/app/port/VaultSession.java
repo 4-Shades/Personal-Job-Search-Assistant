@@ -20,6 +20,8 @@ public interface VaultSession extends AutoCloseable {
 
     TargetsRepository targets();
 
+    DocumentStore documents();
+
     /** The copy taken before a schema upgrade during this unlock, if one ran (SRS-80). */
     Optional<Path> migrationBackup();
 

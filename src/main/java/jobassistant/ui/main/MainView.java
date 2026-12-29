@@ -8,6 +8,7 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
+import jobassistant.ui.FilePicker;
 import jobassistant.ui.knowledge.EvidenceView;
 import jobassistant.ui.profile.ProfileView;
 import jobassistant.ui.setup.OllamaCheckView;
@@ -17,7 +18,7 @@ public final class MainView {
 
     private final BorderPane root = new BorderPane();
 
-    public MainView(MainViewModel model) {
+    public MainView(MainViewModel model, FilePicker importPicker) {
         VBox banner = OllamaCheckView.status(model.ollama(), "banner");
         // Always shown, so the user can see that Ollama is ready too; the colour says which.
         banner.styleProperty().bind(Bindings.when(model.ollama().ready())
@@ -31,7 +32,7 @@ public final class MainView {
         settings.setPadding(new Insets(12));
 
         TabPane tabs = new TabPane(
-                tab("knowledgeTab", "Knowledge base", new EvidenceView(model.evidence()).root()),
+                tab("knowledgeTab", "Knowledge base", new EvidenceView(model.evidence(), model.importer(), importPicker).root()),
                 tab("profileTab", "Profile", new ProfileView(model.profile()).root()),
                 tab("settingsTab", "Settings", settings));
         tabs.setId("mainTabs");

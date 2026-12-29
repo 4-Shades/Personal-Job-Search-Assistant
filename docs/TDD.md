@@ -358,7 +358,7 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | Test class | Checks | Requirements |
 |---|---|---|
 | `H2VaultIT` (done, phase 6) | Correct passphrase opens, wrong one is refused, file is unchanged after a refused attempt | 58, V11 |
-| `PlaintextScanIT` (done, phase 6; import in phase 13) | After import and close, a byte search of every file in the data folder finds no resume phrase. A control finds the phrase in an unencrypted H2 file | 79, V11 |
+| `PlaintextScanIT` (done, phase 6; import added in phase 10) | After import and close, a byte search of every file in the data folder finds no resume phrase. A control finds the phrase in an unencrypted H2 file | 79, V11 |
 | `MigrationIT` (done, phase 6) | Migration copies the database file first; a failing migration leaves the copy usable and the vault is put back from it | 80 |
 | `SchemaIT` (done, phase 6) | The first schema's constraints: evidence source and status, user items Verified, unique normalized URL, requirements deleted with their job | 9, 10, 18, 22 |
 | `CrashConsistencyIT` (done, phase 7, with jobs and their requirements; documents in phase 17) | Kill a child JVM in the middle of a document save; on reopen the version and its links are all present or all absent, and every reported commit survives. 5 kills in the default build, 50 with `-Pslow` | 89 |
@@ -367,7 +367,8 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `H2VaultsIT`, `JdbcSettingsRepositoryIT`, `PropertiesAppConfigStoreIT` (done, phase 8) | Vault errors map to the app's exceptions; Ollama settings round-trip in the vault; only the data folder is stored outside it | 2, 57, 58 |
 | `JdbcTargetsRepositoryIT` (done, phase 9) | Target roles and locations keep their order, arrangements round-trip, saving replaces (migration V3) | 30 |
 | `VaultLockIT` | Two JVMs: the second cannot take the lock and exits cleanly | 63, V12 |
-| `PdfResumeImporterIT`, `DocxReportImporterIT` | Fixture files produce Inferred items with source; a damaged file is rejected | 7, 10 |
+| `PdfResumeImporterIT`, `DocxReportImporterIT` (done, phase 10) | Fixture files produce Inferred items with source; a damaged, empty, missing or unsupported file is rejected | 7, 10 |
+| `JdbcDocumentStoreIT` (done, phase 10) | Imported files are stored in the vault once per content hash (migration V4) | 79 |
 | `DocxExporterIT` | Export, then read back with POI; every claim and structured field is present | 42 |
 | `PdfExporterIT` (P2) | PDF text extracted with PDFBox equals the DOCX text | 43 |
 | `RssJobSourceIT` | A fixture feed parses into normalized listings | 4, 17 |
@@ -439,8 +440,8 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 |---|---|---|
 | 20 hand-labeled job descriptions with expected skills (reused from the web variant) | `src/test/resources/jobs/labeled/` | 6.6, section 8 |
 | Injection variants of 5 labeled descriptions | `src/test/resources/jobs/injection/` | V5 |
-| Synthetic resume PDF and OJT report DOCX with a known phrase | `src/test/resources/import/` | Import, plaintext scan, log redaction |
-| Damaged PDF, empty DOCX, `.txt` file | `src/test/resources/import/bad/` | Import rejection |
+| Synthetic resume PDF and OJT report DOCX with a known phrase | Generated at test time by `testfixtures.ImportFixtures` (decision 0006) | Import, plaintext scan, log redaction |
+| Damaged PDF, empty DOCX, `.txt` file | Generated at test time by `testfixtures.ImportFixtures` | Import rejection |
 | RSS feed with 3 items, one repeated | `src/test/resources/feeds/` | Discovery, dedup |
 | HTML listing with a script tag and event attributes | `src/test/resources/html/` | Sanitizer |
 | Large-data generator: 1,000 jobs, 500 evidence items | `testFixtures` | Performance |

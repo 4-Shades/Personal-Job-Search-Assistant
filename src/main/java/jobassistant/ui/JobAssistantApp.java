@@ -67,8 +67,9 @@ public class JobAssistantApp extends Application {
     }
 
     private void showMain(VaultSession session) {
-        main = new MainViewModel(session, new CheckOllama(wiring.health()), wiring.background(), wiring.fx());
-        show(new MainView(main).root());
+        main = new MainViewModel(session, new CheckOllama(wiring.health()), wiring.documentReader(),
+                wiring.background(), wiring.fx());
+        show(new MainView(main, wiring.importPicker()).root());
         main.start();
     }
 

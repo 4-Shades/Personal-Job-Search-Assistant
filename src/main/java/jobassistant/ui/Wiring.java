@@ -6,9 +6,11 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import javafx.application.Platform;
 import jobassistant.app.port.AppConfigStore;
+import jobassistant.app.port.DocumentReader;
 import jobassistant.app.port.OllamaHealth;
 import jobassistant.app.port.Vaults;
 import jobassistant.infra.config.PropertiesAppConfigStore;
+import jobassistant.infra.document.DocumentFileReader;
 import jobassistant.infra.llm.OllamaHealthCheck;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.infra.vault.VaultSettings;
@@ -18,9 +20,10 @@ import jobassistant.infra.vault.VaultSettings;
  *
  * @param background runs slow work, such as unlocking or checking Ollama, off the JavaFX thread (SRS-71)
  * @param fx         runs results back on the JavaFX thread
+ * @param importPicker asks which file to import
  */
 public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, Executor background, Executor fx,
-        Path suggestedDataFolder) {
+        Path suggestedDataFolder, DocumentReader documentReader, FilePicker importPicker) {
 
     public Wiring {
         Objects.requireNonNull(config, "config");
@@ -29,6 +32,12 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
         Objects.requireNonNull(background, "background");
         Objects.requireNonNull(fx, "fx");
         Objects.requireNonNull(suggestedDataFolder, "suggestedDataFolder");
+        Objects.requireNonNull(documentReader, "documentReader");
+        Objects.requireNonNull(importPicker, "importPicker");
+    }
+
+    public Wiring withImportPicker(FilePicker picker) {
+        return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, picker);
     }
 
     public static Wiring production() {
@@ -43,6 +52,8 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
                 new OllamaHealthCheck(),
                 background,
                 Platform::runLater,
-                Path.of(System.getProperty("user.home"), "PersonalJobSearchAssistant"));
+                Path.of(System.getProperty("user.home"), "PersonalJobSearchAssistant"),
+                new DocumentFileReader(),
+                FilePicker.importDialog());
     }
 }

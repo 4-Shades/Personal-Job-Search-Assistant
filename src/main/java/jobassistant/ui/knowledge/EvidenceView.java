@@ -19,6 +19,7 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import jobassistant.domain.evidence.EvidenceStatus;
 import jobassistant.domain.evidence.EvidenceType;
+import jobassistant.ui.FilePicker;
 
 /** The knowledge base view. All decisions are in {@link EvidenceViewModel}. */
 public final class EvidenceView {
@@ -33,7 +34,7 @@ public final class EvidenceView {
 
     private final VBox root;
 
-    public EvidenceView(EvidenceViewModel model) {
+    public EvidenceView(EvidenceViewModel model, ImportViewModel importer, FilePicker picker) {
         TextField search = new TextField();
         search.setId("evidenceSearch");
         search.setPromptText("Search text or source");
@@ -129,7 +130,17 @@ public final class EvidenceView {
         error.textProperty().bind(model.error());
         error.setStyle("-fx-text-fill: #a4262c;");
 
+        Button importFile = new Button("Import file...");
+        importFile.setId("importFile");
+        importFile.disableProperty().bind(importer.importing());
+        importFile.setOnAction(event -> picker.pick(importFile.getScene().getWindow()).ifPresent(importer::importFile));
+        Label importMessage = new Label();
+        importMessage.setId("importMessage");
+        importMessage.setWrapText(true);
+        importMessage.textProperty().bind(importer.message());
+
         root = new VBox(8,
+                new HBox(8, importFile, importMessage),
                 new HBox(8, search, typeFilter, statusFilter),
                 table,
                 new HBox(8, newType, text),

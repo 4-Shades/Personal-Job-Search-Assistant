@@ -5,7 +5,6 @@ import static org.testfx.util.WaitForAsyncUtils.waitForFxEvents;
 
 import java.nio.file.Path;
 import java.util.List;
-import javafx.scene.Node;
 import javafx.scene.control.TableView;
 import javafx.scene.input.KeyCode;
 import javafx.stage.Stage;
@@ -43,8 +42,6 @@ import org.testfx.framework.junit5.Start;
 @DisplayName("Knowledge base and profile by keyboard")
 class KnowledgeBaseFlowTest {
 
-    private static final int MAX_TABS = 60;
-
     @TempDir
     Path root;
 
@@ -76,18 +73,6 @@ class KnowledgeBaseFlowTest {
         new PropertiesAppConfigStore(root.resolve("config")).saveDataFolder(data());
     }
 
-    /** Presses Tab until the node with the id has focus: proves it can be reached by keyboard. */
-    private static void tabTo(FxRobot robot, String id) {
-        for (int i = 0; i < MAX_TABS; i++) {
-            Node focused = robot.targetWindow().getScene().getFocusOwner();
-            if (focused != null && id.equals("#" + focused.getId())) {
-                return;
-            }
-            robot.type(KeyCode.TAB);
-        }
-        throw new AssertionError(id + " was not reached with " + MAX_TABS + " presses of Tab");
-    }
-
     @SuppressWarnings("unchecked")
     private static List<EvidenceRow> rows(FxRobot robot) {
         return List.copyOf(robot.lookup("#evidenceTable").queryAs(TableView.class).getItems());
@@ -100,50 +85,50 @@ class KnowledgeBaseFlowTest {
         robot.interact(() -> new JobAssistantApp().start(stage, TestWiring.in(root, StubOllamaHealth.ready())));
         waitForFxEvents();
 
-        tabTo(robot, "#unlockPassphrase");
+        Keys.tabTo(robot, stage, "#unlockPassphrase");
         robot.write(VaultFixture.PASSPHRASE).type(KeyCode.ENTER);
         waitForFxEvents();
 
         // Confirm the imported skill.
-        tabTo(robot, "#evidenceTable");
+        Keys.tabTo(robot, stage, "#evidenceTable");
         robot.type(KeyCode.HOME);
         assertThat(rows(robot)).extracting(EvidenceRow::status, EvidenceRow::source)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple("Inferred", "resume.pdf"));
-        tabTo(robot, "#confirmEvidence");
+        Keys.tabTo(robot, stage, "#confirmEvidence");
         robot.type(KeyCode.SPACE);
         assertThat(rows(robot)).extracting(EvidenceRow::status).containsExactly("Verified");
 
         // Add a project by hand.
-        tabTo(robot, "#newEvidence");
+        Keys.tabTo(robot, stage, "#newEvidence");
         robot.type(KeyCode.SPACE);
-        tabTo(robot, "#evidenceText");
+        Keys.tabTo(robot, stage, "#evidenceText");
         robot.write("Built a REST API for inventory tracking").type(KeyCode.ENTER);
         assertThat(rows(robot)).extracting(EvidenceRow::text)
                 .containsExactly("Spring Boot", "Built a REST API for inventory tracking");
 
         // Delete it again: Delete asks, and the Delete button in the prompt confirms.
-        tabTo(robot, "#evidenceTable");
+        Keys.tabTo(robot, stage, "#evidenceTable");
         robot.type(KeyCode.END).type(KeyCode.DELETE);
-        tabTo(robot, "#deleteYes");
+        Keys.tabTo(robot, stage, "#deleteYes");
         robot.type(KeyCode.SPACE);
         assertThat(rows(robot)).extracting(EvidenceRow::text).containsExactly("Spring Boot");
 
         // Profile tab: an employment and the job targets.
-        tabTo(robot, "#mainTabs");
+        Keys.tabTo(robot, stage, "#mainTabs");
         robot.type(KeyCode.RIGHT);
-        tabTo(robot, "#profileFirst");
+        Keys.tabTo(robot, stage, "#profileFirst");
         robot.write("Acme Corp");
-        tabTo(robot, "#profileSecond");
+        Keys.tabTo(robot, stage, "#profileSecond");
         robot.write("Junior Developer");
-        tabTo(robot, "#profileStart");
+        Keys.tabTo(robot, stage, "#profileStart");
         robot.write("2025-06");
-        tabTo(robot, "#profileEnd");
+        Keys.tabTo(robot, stage, "#profileEnd");
         robot.write("2026-03").type(KeyCode.ENTER);
-        tabTo(robot, "#targetRoles");
+        Keys.tabTo(robot, stage, "#targetRoles");
         robot.write("Java Developer");
-        tabTo(robot, "#targetRemote");
+        Keys.tabTo(robot, stage, "#targetRemote");
         robot.type(KeyCode.SPACE);
-        tabTo(robot, "#saveTargets");
+        Keys.tabTo(robot, stage, "#saveTargets");
         robot.type(KeyCode.SPACE);
         waitForFxEvents();
 
