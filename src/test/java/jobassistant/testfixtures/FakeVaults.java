@@ -10,25 +10,26 @@ import jobassistant.app.port.OllamaEndpoint;
 import jobassistant.app.port.PassphraseRejectedException;
 import jobassistant.app.port.ProfileRepository;
 import jobassistant.app.port.SettingsRepository;
+import jobassistant.app.port.TargetsRepository;
 import jobassistant.app.port.Transactions;
 import jobassistant.app.port.UpgradeFailedException;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.port.Vaults;
 
 /**
- * Vaults in memory: a passphrase and stored settings per folder. Only the settings repository
- * works; the other repositories are not needed by the setup tests.
+ * Vaults in memory: a passphrase and stored settings, evidence, profile and targets per folder.
+ * The job repository is not needed yet.
  */
 public final class FakeVaults implements Vaults {
 
     private final Map<Path, String> passphrases = new HashMap<>();
-    private final Map<Path, InMemorySettings> settings = new HashMap<>();
+    private final Map<Path, Stores> stores = new HashMap<>();
     private Path failedUpgradeBackup;
 
     /** A vault that already exists in the folder. */
     public synchronized FakeVaults existing(Path folder, String passphrase) {
         passphrases.put(folder, passphrase);
-        settings.put(folder, new InMemorySettings());
+        stores.put(folder, new Stores());
         return this;
     }
 
@@ -48,7 +49,7 @@ public final class FakeVaults implements Vaults {
             throw new IllegalStateException("A vault already exists in " + folder);
         }
         existing(folder, new String(passphrase));
-        return new Session(folder, settings.get(folder));
+        return new Session(folder, stores.get(folder));
     }
 
     @Override
@@ -62,7 +63,7 @@ public final class FakeVaults implements Vaults {
         if (failedUpgradeBackup != null) {
             throw new UpgradeFailedException("The vault upgrade failed", failedUpgradeBackup);
         }
-        return new Session(folder, settings.get(folder));
+        return new Session(folder, stores.get(folder));
     }
 
     private static final class InMemorySettings implements SettingsRepository {
@@ -80,7 +81,15 @@ public final class FakeVaults implements Vaults {
         }
     }
 
-    private record Session(Path dataFolder, SettingsRepository settings) implements VaultSession {
+    /** What one vault holds. */
+    private static final class Stores {
+        final InMemorySettings settings = new InMemorySettings();
+        final InMemoryEvidenceRepository evidence = new InMemoryEvidenceRepository();
+        final InMemoryProfileRepository profile = new InMemoryProfileRepository();
+        final InMemoryTargetsRepository targets = new InMemoryTargetsRepository();
+    }
+
+    private record Session(Path dataFolder, Stores stores) implements VaultSession {
 
         @Override
         public Transactions transactions() {
@@ -88,18 +97,28 @@ public final class FakeVaults implements Vaults {
         }
 
         @Override
+        public SettingsRepository settings() {
+            return stores.settings;
+        }
+
+        @Override
         public EvidenceRepository evidence() {
-            throw new UnsupportedOperationException("Not needed by the setup tests");
+            return stores.evidence;
         }
 
         @Override
         public ProfileRepository profile() {
-            throw new UnsupportedOperationException("Not needed by the setup tests");
+            return stores.profile;
+        }
+
+        @Override
+        public TargetsRepository targets() {
+            return stores.targets;
         }
 
         @Override
         public JobRepository jobs() {
-            throw new UnsupportedOperationException("Not needed by the setup tests");
+            throw new UnsupportedOperationException("Not needed by the tests yet");
         }
 
         @Override

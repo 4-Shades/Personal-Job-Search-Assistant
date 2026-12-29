@@ -1,14 +1,18 @@
 package jobassistant.ui.main;
 
+import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
-import javafx.scene.control.TitledPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
+import jobassistant.ui.knowledge.EvidenceView;
+import jobassistant.ui.profile.ProfileView;
 import jobassistant.ui.setup.OllamaCheckView;
 
-/** The main window: the Ollama banner on top, then the views added from phase 9. */
+/** The main window: the Ollama banner on top, then one tab per view (SRS-1). */
 public final class MainView {
 
     private final BorderPane root = new BorderPane();
@@ -16,27 +20,34 @@ public final class MainView {
     public MainView(MainViewModel model) {
         VBox banner = OllamaCheckView.status(model.ollama(), "banner");
         // Always shown, so the user can see that Ollama is ready too; the colour says which.
-        banner.styleProperty().bind(javafx.beans.binding.Bindings.when(model.ollama().ready())
+        banner.styleProperty().bind(Bindings.when(model.ollama().ready())
                 .then("-fx-background-color: #dff6dd;")
                 .otherwise("-fx-background-color: #fff4ce;"));
 
-        TitledPane settings = new TitledPane("Ollama settings",
-                OllamaCheckView.settings(model.ollama(), "settings", "Save and check"));
-        settings.setId("ollamaSettings");
-        settings.setExpanded(false);
-
         Label folder = new Label(model.folderText());
         folder.setId("vaultFolder");
-        Label placeholder = new Label("Jobs, evidence and your profile will appear here.");
-        placeholder.setId("placeholder");
+        VBox settings = new VBox(10, folder, new Label("Ollama"),
+                OllamaCheckView.settings(model.ollama(), "settings", "Save and check"));
+        settings.setPadding(new Insets(12));
 
-        VBox centre = new VBox(10, folder, placeholder, settings);
-        centre.setPadding(new Insets(12));
+        TabPane tabs = new TabPane(
+                tab("knowledgeTab", "Knowledge base", new EvidenceView(model.evidence()).root()),
+                tab("profileTab", "Profile", new ProfileView(model.profile()).root()),
+                tab("settingsTab", "Settings", settings));
+        tabs.setId("mainTabs");
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+
         root.setTop(banner);
-        root.setCenter(centre);
+        root.setCenter(tabs);
     }
 
     public Parent root() {
         return root;
+    }
+
+    private static Tab tab(String id, String title, Parent content) {
+        Tab tab = new Tab(title, content);
+        tab.setId(id);
+        return tab;
     }
 }

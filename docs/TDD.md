@@ -365,6 +365,7 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `JdbcTransactionsIT`, `Jdbc*RepositoryIT` (done, phase 7) | Commit, rollback, joined transactions, rollback when a joined part fails; evidence, profile and jobs round-trip unchanged | 8, 9, 12, 17, 89 |
 | `OllamaHealthCheckIT` (done, phase 8) | Against a local HTTP server: ready, model missing with installed models listed, nothing listening, HTTP error, a reply that is not Ollama's | 3, V14 |
 | `H2VaultsIT`, `JdbcSettingsRepositoryIT`, `PropertiesAppConfigStoreIT` (done, phase 8) | Vault errors map to the app's exceptions; Ollama settings round-trip in the vault; only the data folder is stored outside it | 2, 57, 58 |
+| `JdbcTargetsRepositoryIT` (done, phase 9) | Target roles and locations keep their order, arrangements round-trip, saving replaces (migration V3) | 30 |
 | `VaultLockIT` | Two JVMs: the second cannot take the lock and exits cleanly | 63, V12 |
 | `PdfResumeImporterIT`, `DocxReportImporterIT` | Fixture files produce Inferred items with source; a damaged file is rejected | 7, 10 |
 | `DocxExporterIT` | Export, then read back with POI; every claim and structured field is present | 42 |
@@ -403,7 +404,9 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 - [ ] document review shows each claim beside its evidence and allows editing (SRS-40)
 - [ ] export button is disabled while any claim is flagged (SRS-39)
 - [ ] a task longer than 5 s shows progress, and the list still scrolls meanwhile (SRS-70, SRS-71)
-- [ ] every main view and action is reachable with Tab, arrows and Enter (SRS-72)
+- [x] knowledge base view lists, filters, adds, edits, confirms and deletes evidence, showing source and status on every row; delete asks first (SRS-1, SRS-8 to SRS-10) (phase 9: `EvidenceViewModelTest`)
+- [x] profile form adds, edits and removes employment, education and certifications, and saves target roles, locations and work arrangements (SRS-12, SRS-30) (phase 9: `ProfileViewModelTest`)
+- [ ] every main view and action is reachable with Tab, arrows and Enter (SRS-72) (phase 9: knowledge base and profile done in `KnowledgeBaseFlowTest`; the later views add theirs)
 - [ ] the weights form shows the running total and refuses to save unless it is 1.00 (SRS-29)
 - [x] the Ollama banner shows setup steps when the health check fails (SRS-3) (phase 8: `MainViewModelTest`, `AppFlowTest`)
 - [x] first run goes through setup with Ollama down, and a later run unlocks after refusing a wrong passphrase (SRS-57, SRS-58, V14) (phase 8: `AppFlowTest`)

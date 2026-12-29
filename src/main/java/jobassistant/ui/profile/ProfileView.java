@@ -1,0 +1,156 @@
+package jobassistant.ui.profile;
+
+import java.util.Map;
+import javafx.beans.binding.StringBinding;
+import javafx.beans.property.StringProperty;
+import javafx.geometry.Insets;
+import javafx.scene.Parent;
+import javafx.scene.TraversalDirection;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
+import javafx.scene.control.TextArea;
+import javafx.scene.control.TextField;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.layout.GridPane;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.VBox;
+import jobassistant.domain.job.WorkArrangement;
+import jobassistant.ui.profile.ProfileViewModel.FieldKind;
+
+/** The profile view: structured fields, then job targets. All decisions are in {@link ProfileViewModel}. */
+public final class ProfileView {
+
+    private static final Map<WorkArrangement, String> ARRANGEMENT_LABELS = Map.of(
+            WorkArrangement.ONSITE, "On-site", WorkArrangement.HYBRID, "Hybrid", WorkArrangement.REMOTE, "Remote");
+
+    private final ScrollPane root;
+
+    public ProfileView(ProfileViewModel model) {
+        ListView<FieldRow> list = new ListView<>(model.fields());
+        list.setId("profileFields");
+        list.setPrefHeight(160);
+        list.setPlaceholder(new Label("No work history, education or certifications yet."));
+        list.getSelectionModel().selectedItemProperty().addListener((observable, old, row) -> {
+            if (row != null) {
+                model.selected().set(row);
+            }
+        });
+        model.selected().addListener((observable, old, row) -> {
+            if (row == null) {
+                list.getSelectionModel().clearSelection();
+            } else if (row != list.getSelectionModel().getSelectedItem()) {
+                list.getSelectionModel().select(row);
+            }
+        });
+
+        ComboBox<FieldKind> kind = new ComboBox<>();
+        kind.setId("profileKind");
+        kind.getItems().setAll(FieldKind.values());
+        kind.valueProperty().bindBidirectional(model.kind());
+        Runnable addOrSave = () -> {
+            if (model.selected().get() == null) {
+                model.add();
+            } else {
+                model.saveChanges();
+            }
+        };
+        GridPane form = new GridPane();
+        form.setHgap(8);
+        form.setVgap(6);
+        form.addRow(0, new Label("Kind"), kind);
+        row(form, 1, "profileFirst", model.firstLabel(), model.first(), addOrSave);
+        row(form, 2, "profileSecond", model.secondLabel(), model.second(), addOrSave);
+        row(form, 3, "profileStart", model.startLabel(), model.start(), addOrSave);
+        row(form, 4, "profileEnd", model.endLabel(), model.end(), addOrSave);
+
+        Button add = button("addField", "Add", model::add);
+        add.disableProperty().bind(model.selected().isNotNull());
+        Button save = button("saveField", "Save changes", model::saveChanges);
+        save.disableProperty().bind(model.selected().isNull());
+        Button remove = button("removeField", "Remove", model::remove);
+        remove.disableProperty().bind(model.selected().isNull());
+        Button newField = button("newField", "New", model::newField);
+        Label error = new Label();
+        error.setId("profileError");
+        error.textProperty().bind(model.error());
+        error.setStyle("-fx-text-fill: #a4262c;");
+
+        TextArea roles = lines("targetRoles", model.roles());
+        TextArea locations = lines("targetLocations", model.locations());
+        HBox ticks = new HBox(12);
+        for (WorkArrangement arrangement : ProfileViewModel.TARGETABLE) {
+            CheckBox tick = new CheckBox(ARRANGEMENT_LABELS.get(arrangement));
+            String name = arrangement.name();
+            tick.setId("target" + name.charAt(0) + name.substring(1).toLowerCase(java.util.Locale.ROOT));
+            tick.selectedProperty().bindBidirectional(model.arrangement(arrangement));
+            ticks.getChildren().add(tick);
+        }
+        Button saveTargets = button("saveTargets", "Save targets", model::saveTargets);
+        Label targetsMessage = new Label();
+        targetsMessage.setId("targetsMessage");
+        targetsMessage.textProperty().bind(model.targetsMessage());
+
+        VBox content = new VBox(8,
+                heading("Work history, education and certifications"),
+                new Label("Only you can change these. Imports offer them as suggestions."),
+                list, form, new HBox(8, add, save, remove, newField), error,
+                heading("Job targets"),
+                new Label("Target roles, one per line"), roles,
+                new Label("Target locations, one per line"), locations,
+                new Label("Work arrangements"), ticks,
+                new HBox(8, saveTargets, targetsMessage));
+        content.setPadding(new Insets(12));
+        root = new ScrollPane(content);
+        root.setFitToWidth(true);
+    }
+
+    public Parent root() {
+        return root;
+    }
+
+    private static void row(GridPane form, int index, String id, StringBinding label, StringProperty value,
+            Runnable onEnter) {
+        Label caption = new Label();
+        caption.textProperty().bind(label);
+        TextField field = new TextField();
+        field.setId(id);
+        field.setPrefColumnCount(30);
+        field.textProperty().bindBidirectional(value);
+        field.setOnAction(event -> onEnter.run());
+        caption.setLabelFor(field);
+        form.addRow(index, caption, field);
+    }
+
+    /** A text area where Tab moves focus, as in every other field, instead of typing a tab (SRS-72). */
+    private static TextArea lines(String id, StringProperty value) {
+        TextArea area = new TextArea();
+        area.setId(id);
+        area.setPrefRowCount(3);
+        area.textProperty().bindBidirectional(value);
+        area.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (event.getCode() == KeyCode.TAB && !event.isControlDown()) {
+                area.requestFocusTraversal(event.isShiftDown() ? TraversalDirection.PREVIOUS : TraversalDirection.NEXT);
+                event.consume();
+            }
+        });
+        return area;
+    }
+
+    private static Label heading(String text) {
+        Label heading = new Label(text);
+        heading.setStyle("-fx-font-size: 16px; -fx-font-weight: bold;");
+        return heading;
+    }
+
+    private static Button button(String id, String label, Runnable action) {
+        Button button = new Button(label);
+        button.setId(id);
+        button.setOnAction(event -> action.run());
+        return button;
+    }
+}

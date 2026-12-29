@@ -8,12 +8,14 @@ import jobassistant.app.port.EvidenceRepository;
 import jobassistant.app.port.JobRepository;
 import jobassistant.app.port.ProfileRepository;
 import jobassistant.app.port.SettingsRepository;
+import jobassistant.app.port.TargetsRepository;
 import jobassistant.app.port.Transactions;
 import jobassistant.app.port.VaultSession;
 import jobassistant.infra.persistence.JdbcEvidenceRepository;
 import jobassistant.infra.persistence.JdbcJobRepository;
 import jobassistant.infra.persistence.JdbcProfileRepository;
 import jobassistant.infra.persistence.JdbcSettingsRepository;
+import jobassistant.infra.persistence.JdbcTargetsRepository;
 import jobassistant.infra.persistence.JdbcTransactions;
 
 /** An open {@link H2Vault} with its transactions and repositories. */
@@ -26,6 +28,7 @@ final class H2VaultSession implements VaultSession {
     private final EvidenceRepository evidence;
     private final ProfileRepository profile;
     private final JobRepository jobs;
+    private final TargetsRepository targets;
 
     H2VaultSession(Path dataFolder, H2Vault vault) {
         this.dataFolder = Objects.requireNonNull(dataFolder, "dataFolder");
@@ -35,6 +38,7 @@ final class H2VaultSession implements VaultSession {
         this.evidence = new JdbcEvidenceRepository(transactions, Clock.systemUTC());
         this.profile = new JdbcProfileRepository(transactions);
         this.jobs = new JdbcJobRepository(transactions);
+        this.targets = new JdbcTargetsRepository(transactions);
     }
 
     @Override
@@ -65,6 +69,11 @@ final class H2VaultSession implements VaultSession {
     @Override
     public JobRepository jobs() {
         return jobs;
+    }
+
+    @Override
+    public TargetsRepository targets() {
+        return targets;
     }
 
     @Override
