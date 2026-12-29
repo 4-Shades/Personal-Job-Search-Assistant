@@ -9,6 +9,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import jobassistant.ui.FilePicker;
+import jobassistant.ui.github.GitHubViews;
 import jobassistant.ui.knowledge.EvidenceView;
 import jobassistant.ui.profile.ProfileView;
 import jobassistant.ui.setup.OllamaCheckView;
@@ -28,11 +29,13 @@ public final class MainView {
         Label folder = new Label(model.folderText());
         folder.setId("vaultFolder");
         VBox settings = new VBox(10, folder, new Label("Ollama"),
-                OllamaCheckView.settings(model.ollama(), "settings", "Save and check"));
+                OllamaCheckView.settings(model.ollama(), "settings", "Save and check"),
+                GitHubViews.settings(model.githubSettings()));
         settings.setPadding(new Insets(12));
 
         TabPane tabs = new TabPane(
-                tab("knowledgeTab", "Knowledge base", new EvidenceView(model.evidence(), model.importer(), importPicker).root()),
+                tab("knowledgeTab", "Knowledge base", new EvidenceView(model.evidence(), model.importer(), importPicker,
+                        GitHubViews.picker(model.githubImport())).root()),
                 tab("profileTab", "Profile", new ProfileView(model.profile()).root()),
                 tab("settingsTab", "Settings", settings));
         tabs.setId("mainTabs");

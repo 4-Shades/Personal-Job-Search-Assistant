@@ -3,11 +3,14 @@ package jobassistant.ui.main;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.time.Clock;
 import jobassistant.app.port.OllamaEndpoint;
 import jobassistant.app.port.OllamaStatus;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.setup.CheckOllama;
+import jobassistant.infra.github.GitHubApiClient;
 import jobassistant.testfixtures.FakeVaults;
+import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubDocumentReader;
 import jobassistant.testfixtures.StubOllamaHealth;
 import org.junit.jupiter.api.DisplayName;
@@ -26,7 +29,7 @@ class MainViewModelTest {
 
     private MainViewModel open() {
         MainViewModel model = new MainViewModel(session, new CheckOllama(health), StubDocumentReader.withText(""),
-                Runnable::run, Runnable::run);
+                new GitHubApiClient(new RecordingHttpGateway(), Clock.systemUTC()), Runnable::run, Runnable::run);
         model.start();
         return model;
     }

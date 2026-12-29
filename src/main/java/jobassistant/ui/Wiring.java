@@ -1,16 +1,20 @@
 package jobassistant.ui;
 
 import java.nio.file.Path;
+import java.time.Clock;
 import java.util.Objects;
 import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import javafx.application.Platform;
 import jobassistant.app.port.AppConfigStore;
 import jobassistant.app.port.DocumentReader;
+import jobassistant.app.port.GitHubClient;
 import jobassistant.app.port.OllamaHealth;
 import jobassistant.app.port.Vaults;
 import jobassistant.infra.config.PropertiesAppConfigStore;
 import jobassistant.infra.document.DocumentFileReader;
+import jobassistant.infra.github.GitHubApiClient;
+import jobassistant.infra.http.JdkHttpGateway;
 import jobassistant.infra.llm.OllamaHealthCheck;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.infra.vault.VaultSettings;
@@ -21,9 +25,10 @@ import jobassistant.infra.vault.VaultSettings;
  * @param background runs slow work, such as unlocking or checking Ollama, off the JavaFX thread (SRS-71)
  * @param fx         runs results back on the JavaFX thread
  * @param importPicker asks which file to import
+ * @param github       GitHub's API, for the repositories the user selects
  */
 public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, Executor background, Executor fx,
-        Path suggestedDataFolder, DocumentReader documentReader, FilePicker importPicker) {
+        Path suggestedDataFolder, DocumentReader documentReader, FilePicker importPicker, GitHubClient github) {
 
     public Wiring {
         Objects.requireNonNull(config, "config");
@@ -34,10 +39,16 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
         Objects.requireNonNull(suggestedDataFolder, "suggestedDataFolder");
         Objects.requireNonNull(documentReader, "documentReader");
         Objects.requireNonNull(importPicker, "importPicker");
+        Objects.requireNonNull(github, "github");
     }
 
     public Wiring withImportPicker(FilePicker picker) {
-        return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, picker);
+        return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, picker, github);
+    }
+
+    public Wiring withGitHub(GitHubClient client) {
+        return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
+                client);
     }
 
     public static Wiring production() {
@@ -54,6 +65,7 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
                 Platform::runLater,
                 Path.of(System.getProperty("user.home"), "PersonalJobSearchAssistant"),
                 new DocumentFileReader(),
-                FilePicker.importDialog());
+                FilePicker.importDialog(),
+                new GitHubApiClient(new JdkHttpGateway(), Clock.systemUTC()));
     }
 }

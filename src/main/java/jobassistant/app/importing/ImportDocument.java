@@ -2,11 +2,8 @@ package jobassistant.app.importing;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
-import java.util.Set;
 import jobassistant.app.port.DocumentContent;
 import jobassistant.app.port.DocumentReader;
 import jobassistant.app.port.DocumentRejectedException;
@@ -16,7 +13,6 @@ import jobassistant.app.port.ProfileRepository;
 import jobassistant.app.port.Transactions;
 import jobassistant.domain.evidence.EvidenceItem;
 import jobassistant.domain.evidence.EvidenceSource;
-import jobassistant.domain.evidence.EvidenceType;
 import jobassistant.domain.profile.CandidateProfile;
 import jobassistant.domain.profile.ProfileSuggestion;
 
@@ -60,12 +56,11 @@ public final class ImportDocument {
         EvidenceSource source = EvidenceSource.document(content.fileName());
         return transactions.inTransaction(() -> {
             documents.storeIfNew(content);
-            Set<String> known = new HashSet<>();
-            evidence.findAll().forEach(item -> known.add(key(item.type(), item.text())));
+            KnownEvidence known = KnownEvidence.of(evidence.findAll());
             List<EvidenceItem> added = new ArrayList<>();
             int alreadyPresent = 0;
             for (EvidenceSplitter.Candidate candidate : split.candidates()) {
-                if (!known.add(key(candidate.type(), candidate.text()))) {
+                if (!known.addIfNew(candidate.type(), candidate.text())) {
                     alreadyPresent++;
                     continue;
                 }
@@ -80,9 +75,5 @@ public final class ImportDocument {
                     .toList();
             return new ImportResult.Imported(content.fileName(), added, alreadyPresent, suggestions);
         });
-    }
-
-    private static String key(EvidenceType type, String text) {
-        return type + "|" + text.strip().toLowerCase(Locale.ROOT);
     }
 }

@@ -2,13 +2,18 @@ package jobassistant.ui.main;
 
 import java.util.Objects;
 import java.util.concurrent.Executor;
+import jobassistant.app.github.ImportRepositories;
+import jobassistant.app.github.ManageGitHubAccount;
 import jobassistant.app.importing.ImportDocument;
 import jobassistant.app.knowledge.ManageEvidence;
 import jobassistant.app.knowledge.ManageProfile;
 import jobassistant.app.port.DocumentReader;
+import jobassistant.app.port.GitHubClient;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.setup.CheckOllama;
 import jobassistant.app.setup.ManageOllamaSettings;
+import jobassistant.ui.github.GitHubImportViewModel;
+import jobassistant.ui.github.GitHubSettingsViewModel;
 import jobassistant.ui.knowledge.EvidenceViewModel;
 import jobassistant.ui.knowledge.ImportViewModel;
 import jobassistant.ui.profile.ProfileViewModel;
@@ -25,9 +30,11 @@ public final class MainViewModel {
     private final EvidenceViewModel evidence;
     private final ProfileViewModel profile;
     private final ImportViewModel importer;
+    private final GitHubSettingsViewModel githubSettings;
+    private final GitHubImportViewModel githubImport;
 
     public MainViewModel(VaultSession session, CheckOllama checkOllama, DocumentReader documentReader,
-            Executor background, Executor fx) {
+            GitHubClient github, Executor background, Executor fx) {
         this.session = Objects.requireNonNull(session, "session");
         ManageOllamaSettings settings = new ManageOllamaSettings(session, checkOllama);
         // Checking stores what was typed first, so the banner and later LLM requests use the same endpoint.
@@ -40,12 +47,18 @@ public final class MainViewModel {
                     evidence.load();
                     profile.offer(imported.suggestions());
                 });
+        ManageGitHubAccount account = new ManageGitHubAccount(session.transactions(), session.credentials());
+        this.githubSettings = new GitHubSettingsViewModel(account);
+        this.githubImport = new GitHubImportViewModel(
+                new ImportRepositories(session.transactions(), github, account, session.evidence()), background, fx,
+                evidence::load);
     }
 
     /** Loads the views and checks Ollama at the stored address and model. */
     public void start() {
         evidence.load();
         profile.load();
+        githubSettings.load();
         ollama.check();
     }
 
@@ -63,6 +76,14 @@ public final class MainViewModel {
 
     public ImportViewModel importer() {
         return importer;
+    }
+
+    public GitHubSettingsViewModel githubSettings() {
+        return githubSettings;
+    }
+
+    public GitHubImportViewModel githubImport() {
+        return githubImport;
     }
 
     public String folderText() {

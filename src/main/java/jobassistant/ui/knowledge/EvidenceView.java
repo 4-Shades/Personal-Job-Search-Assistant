@@ -34,7 +34,8 @@ public final class EvidenceView {
 
     private final VBox root;
 
-    public EvidenceView(EvidenceViewModel model, ImportViewModel importer, FilePicker picker) {
+    /** @param githubPicker shown below the import row when "Import from GitHub" is pressed */
+    public EvidenceView(EvidenceViewModel model, ImportViewModel importer, FilePicker picker, Parent githubPicker) {
         TextField search = new TextField();
         search.setId("evidenceSearch");
         search.setPromptText("Search text or source");
@@ -139,8 +140,15 @@ public final class EvidenceView {
         importMessage.setWrapText(true);
         importMessage.textProperty().bind(importer.message());
 
+        Button github = new Button("Import from GitHub...");
+        github.setId("githubImport");
+        githubPicker.setVisible(false);
+        githubPicker.managedProperty().bind(githubPicker.visibleProperty());
+        github.setOnAction(event -> githubPicker.setVisible(!githubPicker.isVisible()));
+
         root = new VBox(8,
-                new HBox(8, importFile, importMessage),
+                new HBox(8, importFile, github, importMessage),
+                githubPicker,
                 new HBox(8, search, typeFilter, statusFilter),
                 table,
                 new HBox(8, newType, text),

@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+import jobassistant.app.port.CredentialStore;
 import jobassistant.app.port.DocumentStore;
 import jobassistant.app.port.EvidenceRepository;
 import jobassistant.app.port.JobRepository;
@@ -18,8 +19,8 @@ import jobassistant.app.port.VaultSession;
 import jobassistant.app.port.Vaults;
 
 /**
- * Vaults in memory: a passphrase and stored settings, evidence, profile, targets and imported
- * files per folder.
+ * Vaults in memory: a passphrase and stored settings, evidence, profile, targets, imported
+ * files and credentials per folder.
  * The job repository is not needed yet.
  */
 public final class FakeVaults implements Vaults {
@@ -90,6 +91,7 @@ public final class FakeVaults implements Vaults {
         final InMemoryProfileRepository profile = new InMemoryProfileRepository();
         final InMemoryTargetsRepository targets = new InMemoryTargetsRepository();
         final InMemoryDocumentStore documents = new InMemoryDocumentStore();
+        final InMemoryCredentialStore credentials = new InMemoryCredentialStore();
     }
 
     private record Session(Path dataFolder, Stores stores) implements VaultSession {
@@ -122,6 +124,11 @@ public final class FakeVaults implements Vaults {
         @Override
         public DocumentStore documents() {
             return stores.documents;
+        }
+
+        @Override
+        public CredentialStore credentials() {
+            return stores.credentials;
         }
 
         @Override

@@ -34,7 +34,9 @@ These are the replaceable parts named in SRS 1.3, plus the extra seams needed to
 | Port (in `app`) | Production adapter (in `infra`) | Test double | Lets tests check |
 |---|---|---|---|
 | `JobSource` | `RssJobSource`, `CareerPageJobSource` | `FakeJobSource` (scripted listings and failures) | Discovery, dedup, retries |
-| `HttpGateway` | `JdkHttpGateway` (java.net.http) | `RecordingHttpGateway` | No request to unpermitted sources (V6), no candidate data leaves (V8), rate limits, 429 handling |
+| `HttpGateway` (done, phase 11) | `JdkHttpGateway` (java.net.http) | `RecordingHttpGateway` | No request to unpermitted sources (V6), no candidate data leaves (V8), rate limits, 429 handling, only selected repositories read (SRS-5) |
+| `GitHubClient` (done, phase 11) | `GitHubApiClient` over `HttpGateway` | The real adapter with `RecordingHttpGateway` and `GitHubFixtures` | Selected repositories only, token handling, rate limits |
+| `CredentialStore` (done, phase 11) | `JdbcCredentialStore` | `InMemoryCredentialStore` | Tokens kept in the vault only (SRS-85) |
 | `LlmClient` | `OllamaLlmClient` (LangChain4j) | `ScriptedLlmClient` (queue of responses, records prompts) | Retry count, prompt contents, injection handling |
 | `EmbeddingModel` | Ollama or in-process (SRS 4.3, open) | `HashEmbeddingModel` (deterministic vectors) | Retrieval without a model |
 | `EvidenceRetriever` | `InMemoryEvidenceIndex` | The real one with `HashEmbeddingModel` | Index updates on edit and delete |
@@ -375,7 +377,8 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `HtmlSanitizerIT` | Script tags, event attributes and `javascript:` links are removed | 88 |
 | `NoListeningPortIT` | After start in GUI and headless modes, the process has no listening socket | 84, V8 |
 | `LogRedactionIT` | Run import, analysis, generation and export with a known name and email; log files contain neither | 87 |
-| `CredentialStorageIT` | A saved token appears in the vault and in no file outside it | 85 |
+| `CredentialStorageIT` (done, phase 11) | A saved token appears in the vault and in no file outside it | 85 |
+| `JdkHttpGatewayIT`, `JdbcCredentialStoreIT` (done, phase 11) | Headers, status and UTF-8 body against a local server, and no reply as a failure; credentials saved, replaced and deleted (migration V5) | 84, 85 |
 | `DeleteAllDataIT` (P2) | After delete, no file in the data folder contains seeded data, and the index is empty | 81, V9 |
 | `BackupRestoreIT` (P2) | Back up, delete an item, restore, item returns | 82 |
 
