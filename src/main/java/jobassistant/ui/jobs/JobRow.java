@@ -7,12 +7,17 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import jobassistant.domain.job.AnalysisState;
 import jobassistant.domain.job.DuplicateFlag;
 import jobassistant.domain.job.Job;
 import jobassistant.domain.job.JobRequirement;
+import jobassistant.domain.match.EvidenceMatch;
+import jobassistant.domain.match.RequirementMatch;
 
 /**
  * One job in the Jobs table: the SRS-17 fields as text, with "Not stated" for what the job does not
@@ -67,16 +72,21 @@ public record JobRow(Job job, List<DuplicateFlag> flags, ZoneId zone) {
         };
     }
 
-    /** What the analysis found, one line each, with "Not stated" marked. Empty until analyzed. */
-    public List<String> details() {
+    /**
+     * What the analysis found, one line each, with "Not stated" marked. Empty until analyzed.
+     *
+     * @param matches the evidence for each requirement (SRS-31), or empty while it is not known
+     */
+    public List<String> details(List<RequirementMatch> matches) {
         if (job.analysisState() != AnalysisState.ANALYZED) {
             return List.of();
         }
+        Map<JobRequirement, RequirementMatch> byRequirement = matches.stream()
+                .collect(Collectors.toMap(RequirementMatch::requirement, Function.identity()));
         List<String> lines = new ArrayList<>();
         job.requirements().stream()
                 .sorted(Comparator.comparing((JobRequirement requirement) -> !requirement.required()))
-                .forEach(requirement -> lines.add((requirement.required() ? "Required " : "Preferred ")
-                        + requirement.category().name().toLowerCase(Locale.ROOT) + ": " + requirement.text()));
+                .forEach(requirement -> addRequirement(lines, requirement, byRequirement.get(requirement)));
         lines.add("Minimum experience: " + (job.minimumYears().isEmpty() ? NOT_STATED
                 : job.minimumYears().getAsInt() == 1 ? "1 year" : job.minimumYears().getAsInt() + " years"));
         lines.add("Work arrangement: " + switch (job.arrangement()) {
@@ -87,6 +97,27 @@ public record JobRow(Job job, List<DuplicateFlag> flags, ZoneId zone) {
         });
         lines.add("Deadline: " + deadline());
         return List.copyOf(lines);
+    }
+
+    private static void addRequirement(List<String> lines, JobRequirement requirement, RequirementMatch match) {
+        String line = (requirement.required() ? "Required " : "Preferred ")
+                + requirement.category().name().toLowerCase(Locale.ROOT) + ": " + requirement.text();
+        if (match == null) {
+            lines.add(line);
+            return;
+        }
+        lines.add(line + " - " + switch (match.strength()) {
+            case STRONG -> "Strong";
+            case PARTIAL -> "Partial";
+            case MISSING -> "Missing";
+        });
+        match.evidence().forEach(found -> lines.add("    Evidence: " + withSource(found)));
+        match.unconfirmed().forEach(found -> lines.add("    Unconfirmed: " + withSource(found)
+                + ". Confirm it in the knowledge base to count it."));
+    }
+
+    private static String withSource(EvidenceMatch found) {
+        return found.item().text() + " (" + found.item().source().display() + ")";
     }
 
     /** The first open flag, which "Not a duplicate" and "Merge" act on. */

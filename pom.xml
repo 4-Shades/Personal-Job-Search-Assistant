@@ -160,19 +160,10 @@
             <scope>test</scope>
         </dependency>
 
-        <!--
-            Phase 3 embedding spike only: in-process embedding models compared with
-            Ollama. Test scope until the M0 review chooses one (decision 0002).
-        -->
-        <dependency>
-            <groupId>dev.langchain4j</groupId>
-            <artifactId>langchain4j-embeddings-all-minilm-l6-v2-q</artifactId>
-            <scope>test</scope>
-        </dependency>
+        <!-- In-process embeddings for evidence retrieval (decisions 0002 and 0011) -->
         <dependency>
             <groupId>dev.langchain4j</groupId>
             <artifactId>langchain4j-embeddings-bge-small-en-v15-q</artifactId>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 

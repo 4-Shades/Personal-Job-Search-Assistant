@@ -14,7 +14,8 @@ import jobassistant.domain.evidence.EvidenceType;
  * Adding, editing, confirming and deleting evidence by hand (SRS-8 to SRS-10). Every change
  * takes a {@link UserEdit}, so only a user action can make it. Each call is one transaction.
  *
- * <p>The retrieval index (SRS-11) arrives in phase 15; it will be updated from here.
+ * <p>The retrieval index is not updated from here: {@code MatchEvidence} brings it in line with the
+ * vault before every retrieval (SRS-11).
  */
 public final class ManageEvidence {
 

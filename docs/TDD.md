@@ -40,8 +40,8 @@ These are the replaceable parts named in SRS 1.3, plus the extra seams needed to
 | `CredentialStore` (done, phase 11) | `JdbcCredentialStore` | `InMemoryCredentialStore` | Tokens kept in the vault only (SRS-85) |
 | `JobRepository`, `DuplicateReviews` (done, phase 12) | `JdbcJobRepository`, `JdbcDuplicateReviews` | `InMemoryJobRepository` (refuses a repeated source identifier or URL like the unique constraints), `InMemoryDuplicateReviews` | Intake, deduplication, "Not a duplicate" and merge |
 | `RequirementReader` (done, phase 14) | `OllamaRequirementReader` (LangChain4j) | The real adapter with `ScriptedChatModel` (queue of responses, records prompts), or a lambda | Retry count, prompt contents, injection handling. Generation gets its own port in phase 17 |
-| `EmbeddingModel` | Ollama or in-process (SRS 4.3, open) | `HashEmbeddingModel` (deterministic vectors) | Retrieval without a model |
-| `EvidenceRetriever` | `InMemoryEvidenceIndex` | The real one with `HashEmbeddingModel` | Index updates on edit and delete |
+| `EmbeddingModel` (done, phase 15) | `BgeEmbeddingModel`, in-process | `HashEmbeddingModel` (deterministic vectors) | Retrieval without a model |
+| `EvidenceIndex` (done, phase 15) | `InMemoryEvidenceIndex` | The real one with `HashEmbeddingModel` | Index updates on edit and delete |
 | `DocumentExporter` | `DocxExporter`, `PdfExporter` | `CapturingExporter` | Export blocked on flagged claims |
 | `Clock` (date found, phase 12) | `Clock.systemDefaultZone()` | `Clock.fixed`, `SteppingClock` (one minute per read); `MutableClock` later | Date found in the user's zone; schedules, reminders, missed reminders |
 | `Notifier` | `TrayNotifier`, `EmailNotifier` | `RecordingNotifier` | Failure and reminder notifications |
@@ -312,12 +312,17 @@ All checked in phase 14 (`AnalyzeJobTest` with the real prompt, parsing and vali
 
 ### 6.7 Retrieval (`infra.index.InMemoryEvidenceIndex`)
 
-- [ ] adding an item makes it retrievable
-- [ ] editing an item replaces its vector before the next query (SRS-11)
-- [ ] deleting an item removes it before the next query
-- [ ] rebuilding from the database at start yields the same results as before the restart (SRS-78)
-- [ ] retrieval can be restricted to Verified items
-- [ ] match strength is Strong, Partial or Missing according to the thresholds from Phase 0 (assumption A6)
+- [x] adding an item makes it retrievable
+- [x] editing an item replaces its vector before the next query (SRS-11)
+- [x] deleting an item removes it before the next query
+- [x] rebuilding from the database at start yields the same results as before the restart (SRS-78)
+- [x] retrieval can be restricted to Verified items
+- [x] match strength is Strong, Partial or Missing according to the rule per kind of requirement (assumption A6, refined in decision 0011)
+
+All checked in phase 15 (`InMemoryEvidenceIndexTest`, `MatchEvidenceTest`, `StrengthRuleTest`, `ExactNameTest`, `EvidenceIndexRebuildIT`; decision 0011). Added:
+
+- [x] with the real model, no requirement of the labeled sample is overstated, and one-word skills do not support unrelated names (`MatchStrengthIT`, SRS-38)
+- [x] a missing required qualification is marked in the match data (V2, match part)
 
 ### 6.8 Discovery (`app.discovery.DiscoverJobs`)
 
@@ -392,6 +397,8 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `RssJobSourceIT`, `CareerPageJobSourceIT` (done, phase 13) | Fixture RSS and Atom feeds and a career page with JobPosting data parse into listings; HTML becomes plain text without scripts; a feed with a DOCTYPE is refused | 4, 17 |
 | `JdbcSourceRepositoryIT` (done, phase 13) | The source list round-trips with permission and interval, in order, names unique without regard to case (migration V7) | 14 |
 | `HtmlSanitizerIT` (done, phase 14) | Script tags, event attributes, `javascript:` links and trackers in a feed and a career page are gone from what is stored; a `javascript:` job URL is refused | 88 |
+| `BgeEmbeddingModelIT` (done, phase 15) | The in-process embedding model works, and loading it contacts nothing, checked in a separate process with a control | 31, 86, V8 |
+| `EvidenceIndexRebuildIT`, `MatchStrengthIT` (done, phase 15) | 500 items are back in the index after unlock with the same results; match strength with the real model overstates nothing | 31, 38, 78, V2 |
 | `OllamaRequirementReaderIT` (done, phase 14) | What is sent to Ollama (schema, seed, no tools, bounded length), against a local server; refused connection, missing model, error and timeout mean unavailable | 3, 23, 25 |
 | `NoListeningPortIT` | After start in GUI and headless modes, the process has no listening socket | 84, V8 |
 | `LogRedactionIT` | Run import, analysis, generation and export with a known name and email; log files contain neither | 87 |

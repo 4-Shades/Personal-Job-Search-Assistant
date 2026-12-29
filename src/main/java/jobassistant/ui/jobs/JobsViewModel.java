@@ -27,6 +27,7 @@ import jobassistant.app.jobs.IntakeOutcome;
 import jobassistant.app.jobs.JobIntake;
 import jobassistant.app.jobs.JobNotFoundException;
 import jobassistant.app.jobs.ManageJobs;
+import jobassistant.app.matching.MatchEvidence;
 import jobassistant.domain.UserEdit;
 import jobassistant.domain.job.DuplicateFlag;
 import jobassistant.domain.job.Job;
@@ -44,6 +45,8 @@ public final class JobsViewModel {
     private final JobIntake intake;
     private final AnalyzeJob analyze;
     private final Executor background;
+    private final MatchEvidence matching;
+    private final Executor matchingExecutor;
     private final Executor fx;
     private final ZoneId zone;
     private final ObservableList<JobRow> rows = FXCollections.observableArrayList();
@@ -58,6 +61,9 @@ public final class JobsViewModel {
     private final StringProperty message = new SimpleStringProperty("");
     private final ReadOnlyBooleanWrapper analyzing = new ReadOnlyBooleanWrapper();
     private final ReadOnlyStringWrapper analysisMessage = new ReadOnlyStringWrapper("");
+    private final ObservableList<String> details = FXCollections.observableArrayList();
+    /** Counts the searches for evidence, so that only the latest one is shown. */
+    private int latestSearch;
     private final BooleanBinding canAnalyze = selected.isNotNull().and(analyzing.not());
     private final BooleanBinding canResolve = Bindings.createBooleanBinding(
             () -> selected.get() != null && selected.get().firstFlag().isPresent(), selected);
@@ -65,17 +71,21 @@ public final class JobsViewModel {
             () -> selected.get() == null ? "" : selected.get().flag(), selected);
 
     /**
-     * @param background runs the analysis, which can take minutes
-     * @param zone       the user's time zone, for the date found
+     * @param background       runs the analysis, which can take minutes
+     * @param matchingExecutor runs the search for evidence, one at a time and in order
+     * @param zone             the user's time zone, for the date found
      */
-    public JobsViewModel(ManageJobs manage, JobIntake intake, AnalyzeJob analyze, Executor background, Executor fx,
-            ZoneId zone) {
+    public JobsViewModel(ManageJobs manage, JobIntake intake, AnalyzeJob analyze, Executor background,
+            MatchEvidence matching, Executor matchingExecutor, Executor fx, ZoneId zone) {
         this.manage = Objects.requireNonNull(manage, "manage");
         this.intake = Objects.requireNonNull(intake, "intake");
         this.analyze = Objects.requireNonNull(analyze, "analyze");
         this.background = Objects.requireNonNull(background, "background");
+        this.matching = Objects.requireNonNull(matching, "matching");
+        this.matchingExecutor = Objects.requireNonNull(matchingExecutor, "matchingExecutor");
         this.fx = Objects.requireNonNull(fx, "fx");
         this.zone = Objects.requireNonNull(zone, "zone");
+        selected.addListener((observable, old, row) -> refreshMatches());
     }
 
     public void load() {
@@ -137,6 +147,30 @@ public final class JobsViewModel {
     /** The selected job's flag, or empty. */
     public StringBinding selectedFlag() {
         return selectedFlag;
+    }
+
+    /** The selected job's requirements, each with its match strength and evidence once found (SRS-31). */
+    public ObservableList<String> details() {
+        return details;
+    }
+
+    /** Looks up the evidence for the selected job again, for example after the evidence changed (SRS-11). */
+    public void refreshMatches() {
+        int search = ++latestSearch;
+        JobRow row = selected.get();
+        details.setAll(row == null ? List.of() : row.details(List.of()));
+        if (details.isEmpty()) {
+            return;
+        }
+        Async.run(matchingExecutor, fx, () -> matching.match(row.job()), matches -> {
+            if (search == latestSearch) {
+                details.setAll(row.details(matches));
+            }
+        }, failure -> {
+            if (search == latestSearch) {
+                details.addFirst("Your evidence could not be checked. Select the job again to retry.");
+            }
+        });
     }
 
     /** Whether an analysis is running. */

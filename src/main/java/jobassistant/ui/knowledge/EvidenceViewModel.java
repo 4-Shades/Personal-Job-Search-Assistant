@@ -30,6 +30,7 @@ import jobassistant.domain.evidence.EvidenceType;
 public final class EvidenceViewModel {
 
     private final ManageEvidence manage;
+    private final Runnable changed;
     private final ObservableList<EvidenceRow> all = FXCollections.observableArrayList();
     private final FilteredList<EvidenceRow> rows = new FilteredList<>(all);
     private final StringProperty search = new SimpleStringProperty("");
@@ -46,7 +47,13 @@ public final class EvidenceViewModel {
             () -> selected.get() != null && !selected.get().item().isVerified(), selected);
 
     public EvidenceViewModel(ManageEvidence manage) {
+        this(manage, () -> { });
+    }
+
+    /** @param changed told whenever the evidence was loaded again, after any change or import */
+    public EvidenceViewModel(ManageEvidence manage, Runnable changed) {
         this.manage = Objects.requireNonNull(manage, "manage");
+        this.changed = Objects.requireNonNull(changed, "changed");
         search.addListener((observable, old, value) -> applyFilter());
         typeFilter.addListener((observable, old, value) -> applyFilter());
         statusFilter.addListener((observable, old, value) -> applyFilter());
@@ -187,6 +194,7 @@ public final class EvidenceViewModel {
         if (keepSelected != null) {
             all.stream().filter(row -> row.item().id().equals(keepSelected)).findFirst().ifPresent(selected::set);
         }
+        changed.run();
     }
 
     private void applyFilter() {

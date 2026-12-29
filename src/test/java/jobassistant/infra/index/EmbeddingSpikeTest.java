@@ -6,7 +6,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
 import dev.langchain4j.model.embedding.EmbeddingModel;
-import dev.langchain4j.model.embedding.onnx.allminilml6v2q.AllMiniLmL6V2QuantizedEmbeddingModel;
 import dev.langchain4j.model.embedding.onnx.bgesmallenv15q.BgeSmallEnV15QuantizedEmbeddingModel;
 import dev.langchain4j.model.ollama.OllamaEmbeddingModel;
 import dev.langchain4j.store.embedding.CosineSimilarity;
@@ -30,7 +29,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Phase 3 embedding spike: compares in-process embedding models with an Ollama
  * one on retrieval quality and speed (SRS 4.3 open question), and proposes the
- * Strong / Partial / Missing thresholds (assumption A6).
+ * Strong / Partial / Missing thresholds (assumption A6). all-MiniLM-L6-v2 was compared too; its
+ * dependency was removed in phase 15 (decision 0002).
  *
  * <p>Run with {@code mvnw test -Pllm -Dtest=EmbeddingSpikeTest}. Needs Ollama with
  * {@code embeddinggemma} for the Ollama row. The report goes to
@@ -75,7 +75,6 @@ class EmbeddingSpikeTest {
         }
         String ollamaUrl = OllamaSettings.fromSystemProperties().baseUrl();
         List<Candidate> candidates = List.of(
-                new Candidate("all-MiniLM-L6-v2 (quantized)", "in-process", AllMiniLmL6V2QuantizedEmbeddingModel::new),
                 new Candidate("bge-small-en-v1.5 (quantized)", "in-process", BgeSmallEnV15QuantizedEmbeddingModel::new),
                 new Candidate("embeddinggemma", "Ollama", () -> OllamaEmbeddingModel.builder()
                         .baseUrl(ollamaUrl).modelName("embeddinggemma").timeout(Duration.ofSeconds(120)).build()));

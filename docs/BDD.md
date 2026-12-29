@@ -978,7 +978,7 @@ Feature: Interview preparation and outcome analysis
 | A3 | Retry count | **Confirmed 2026-12-21 (decision 0002).** "Up to two times" means 3 attempts in total | SRS-23 |
 | A4 | URL equality | **Confirmed 2026-12-21 (decision 0002).** Lowercase scheme and host, drop fragment, trailing slash and `utm_*` parameters | SRS-18 |
 | A5 | Possible-duplicate match | **Confirmed 2026-12-21 (decision 0002).** Case-insensitive, whitespace-collapsed company, position and location | SRS-19 |
-| A6 | Match strength | **Confirmed 2026-12-21 (decision 0002).** Cosine similarity of the best Verified evidence item (bge-small-en-v1.5): Strong at 0.75 or more, Partial from 0.66, Missing under 0.66; an exact name match in Verified evidence is Strong. Recheck in phase 15 | SRS-31 |
+| A6 | Match strength | **Confirmed 2026-12-21 (decision 0002).** Cosine similarity of the best Verified evidence item (bge-small-en-v1.5): Strong at 0.75 or more, Partial from 0.66, Missing under 0.66; an exact name match in Verified evidence is Strong. Rechecked in phase 15: decision 0011 (proposed) keeps these limits for skills and is stricter for technologies and qualifications | SRS-31 |
 | A7 | Scheduler catch-up | **Confirmed 2026-12-21 (decision 0002).** A missed interval runs once at start, not once per missed interval | SRS-20 |
 | A8 | Status transitions | **Confirmed 2026-12-21 (decision 0002).** Any status may follow any other, every change is logged; no transitions are blocked | SRS-52 |
 | A9 | Single writer | The first process to open the vault holds an exclusive lock file; a headless run that cannot get it exits and leaves a notice for the interface | SRS-63 |

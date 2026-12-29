@@ -13,15 +13,19 @@ import jobassistant.app.jobs.JobIntake;
 import jobassistant.app.jobs.ManageJobs;
 import jobassistant.app.knowledge.ManageEvidence;
 import jobassistant.app.knowledge.ManageProfile;
+import jobassistant.app.matching.MatchEvidence;
 import jobassistant.app.port.DocumentReader;
 import jobassistant.app.port.GitHubClient;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.setup.CheckOllama;
 import jobassistant.app.setup.ManageOllamaSettings;
+import jobassistant.infra.index.InMemoryEvidenceIndex;
+import jobassistant.ui.AnalysisAdapters;
+import jobassistant.ui.Async;
+import jobassistant.ui.DiscoveryAdapters;
+import jobassistant.ui.MatchingAdapters;
 import jobassistant.ui.github.GitHubImportViewModel;
 import jobassistant.ui.github.GitHubSettingsViewModel;
-import jobassistant.ui.AnalysisAdapters;
-import jobassistant.ui.DiscoveryAdapters;
 import jobassistant.ui.jobs.JobsViewModel;
 import jobassistant.ui.jobs.SourcesViewModel;
 import jobassistant.ui.knowledge.EvidenceViewModel;
@@ -42,6 +46,9 @@ public final class MainViewModel {
     private final ImportViewModel importer;
     private final GitHubSettingsViewModel githubSettings;
     private final GitHubImportViewModel githubImport;
+    private final MatchEvidence matchEvidence;
+    private final Executor matchingExecutor;
+    private final Executor fx;
     private final JobsViewModel jobs;
     private final SourcesViewModel sources;
 
@@ -49,15 +56,17 @@ public final class MainViewModel {
      * @param clock     the time and the user's time zone, for the date a job is found
      * @param discovery the gateway, readers and waiting for job discovery
      * @param analysis  the model and the thread for job analysis
+     * @param matching  the embedding model and the thread for evidence matching
      */
     public MainViewModel(VaultSession session, CheckOllama checkOllama, DocumentReader documentReader,
             GitHubClient github, Clock clock, DiscoveryAdapters discovery, AnalysisAdapters analysis,
-            Executor background, Executor fx) {
+            MatchingAdapters matching, Executor background, Executor fx) {
         this.session = Objects.requireNonNull(session, "session");
         ManageOllamaSettings settings = new ManageOllamaSettings(session, checkOllama);
         // Checking stores what was typed first, so the banner and later LLM requests use the same endpoint.
         this.ollama = new OllamaCheckViewModel(settings::save, background, fx, settings.current());
-        this.evidence = new EvidenceViewModel(new ManageEvidence(session.transactions(), session.evidence()));
+        this.evidence = new EvidenceViewModel(new ManageEvidence(session.transactions(), session.evidence()),
+                this::evidenceChanged);
         this.profile = new ProfileViewModel(
                 new ManageProfile(session.transactions(), session.profile(), session.targets()));
         this.importer = new ImportViewModel(new ImportDocument(session.transactions(), documentReader,
@@ -71,23 +80,36 @@ public final class MainViewModel {
                 new ImportRepositories(session.transactions(), github, account, session.evidence()), background, fx,
                 evidence::load);
         JobIntake intake = new JobIntake(session.transactions(), session.jobs(), session.duplicates(), clock);
+        this.matchEvidence = new MatchEvidence(session.transactions(), session.evidence(),
+                new InMemoryEvidenceIndex(matching.model()));
+        this.matchingExecutor = matching.executor();
+        this.fx = fx;
         this.jobs = new JobsViewModel(new ManageJobs(session.transactions(), session.jobs(), session.duplicates()),
                 intake, new AnalyzeJob(session.transactions(), session.jobs(), session.settings(), analysis.reader()),
-                analysis.executor(), fx, clock.getZone());
+                analysis.executor(), matchEvidence, matching.executor(), fx, clock.getZone());
         this.sources = new SourcesViewModel(new ManageSources(session.transactions(), session.sources()),
                 new DiscoverJobs(session.transactions(), session.sources(), discovery.readers(), discovery.http(), intake,
                         clock, discovery.sleeper()),
                 background, fx, jobs::reload);
     }
 
-    /** Loads the views and checks Ollama at the stored address and model. */
+    /** Loads the views, rebuilds the evidence index (SRS-78) and checks Ollama at the stored address and model. */
     public void start() {
+        Async.run(matchingExecutor, fx, () -> {
+            matchEvidence.rebuildIndex();
+            return true;
+        }, done -> { }, failure -> { /* Matching a job tries again, and reports it. */ });
         evidence.load();
         profile.load();
         jobs.load();
         sources.load();
         githubSettings.load();
         ollama.check();
+    }
+
+    /** The open job shows the evidence as it is now (SRS-11). */
+    private void evidenceChanged() {
+        jobs.refreshMatches();
     }
 
     public OllamaCheckViewModel ollama() {

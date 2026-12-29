@@ -1,20 +1,31 @@
 package jobassistant.ui.main;
 
+import static jobassistant.testfixtures.EvidenceBuilder.anEvidence;
+import static jobassistant.testfixtures.JobBuilder.aJob;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalInt;
 import jobassistant.app.port.OllamaEndpoint;
 import jobassistant.app.port.OllamaStatus;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.setup.CheckOllama;
+import jobassistant.domain.job.JobAnalysis;
+import jobassistant.domain.job.JobRequirement;
+import jobassistant.domain.job.RequirementCategory;
+import jobassistant.domain.job.WorkArrangement;
 import jobassistant.infra.github.GitHubApiClient;
 import jobassistant.testfixtures.FakeVaults;
+import jobassistant.testfixtures.HashEmbeddingModel;
 import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubDocumentReader;
 import jobassistant.testfixtures.StubOllamaHealth;
 import jobassistant.ui.AnalysisAdapters;
 import jobassistant.ui.DiscoveryAdapters;
+import jobassistant.ui.MatchingAdapters;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -29,13 +40,15 @@ class MainViewModelTest {
     private final VaultSession session = new FakeVaults().create(Path.of("data"), "correct horse".toCharArray());
     private final StubOllamaHealth health = StubOllamaHealth.modelMissing();
 
+    private final HashEmbeddingModel embedding = new HashEmbeddingModel();
+
     private MainViewModel open() {
         MainViewModel model = new MainViewModel(session, new CheckOllama(health), StubDocumentReader.withText(""),
                 new GitHubApiClient(new RecordingHttpGateway(), Clock.systemUTC()), Clock.systemDefaultZone(),
                 DiscoveryAdapters.standard(new RecordingHttpGateway(), duration -> { }),
                 new AnalysisAdapters((endpoint, description, attempt) -> {
                     throw new AssertionError("Opening the window must not call the model");
-                }, Runnable::run), Runnable::run, Runnable::run);
+                }, Runnable::run), new MatchingAdapters(embedding, Runnable::run), Runnable::run, Runnable::run);
         model.start();
         return model;
     }
@@ -70,5 +83,38 @@ class MainViewModelTest {
     @DisplayName("shows which data folder is open")
     void namesFolder() {
         assertThat(open().folderText()).isEqualTo("Vault: " + Path.of("data"));
+    }
+
+    @Test
+    @Tag("SRS-78")
+    @DisplayName("Scenario: the index is rebuilt at start")
+    void rebuildsIndex() {
+        session.transactions().run(() -> session.evidence().save(anEvidence().skill("Docker").build()));
+
+        open();
+
+        assertThat(embedding.embedded()).containsExactly("Docker");
+    }
+
+    @Test
+    @Tag("SRS-11")
+    @Tag("SRS-31")
+    @DisplayName("deleting evidence in the knowledge base changes the open job's match at once")
+    void evidenceChangeReachesJobs() {
+        session.transactions().run(() -> {
+            session.evidence().save(anEvidence().skill("COBOL").build());
+            session.jobs().save(aJob().build().analyzed(new JobAnalysis(WorkArrangement.NOT_STATED,
+                    OptionalInt.empty(), Optional.empty(),
+                    List.of(JobRequirement.required(RequirementCategory.TECHNOLOGY, "COBOL")))));
+        });
+        MainViewModel model = open();
+        model.jobs().selected().set(model.jobs().rows().getFirst());
+        assertThat(model.jobs().details()).first().isEqualTo("Required technology: COBOL - Strong");
+
+        model.evidence().selected().set(model.evidence().rows().getFirst());
+        model.evidence().requestDelete();
+        model.evidence().confirmDelete();
+
+        assertThat(model.jobs().details()).first().isEqualTo("Required technology: COBOL - Missing");
     }
 }

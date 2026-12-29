@@ -4,18 +4,19 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Optional;
 import jobassistant.app.port.LlmUnavailableException;
+import jobassistant.infra.config.PropertiesAppConfigStore;
 import jobassistant.infra.document.DocumentFileReader;
 import jobassistant.infra.github.GitHubApiClient;
-import jobassistant.testfixtures.RecordingHttpGateway;
-import jobassistant.infra.config.PropertiesAppConfigStore;
 import jobassistant.infra.vault.H2Vaults;
+import jobassistant.testfixtures.HashEmbeddingModel;
+import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubOllamaHealth;
 import jobassistant.testfixtures.VaultFixture;
 
 /**
  * Real vaults, config and document reader in temporary folders, a stub for Ollama, no file picked,
  * a GitHub and job sources that answer 404 to everything, no waiting between requests, no
- * language model, and work run on the calling thread.
+ * language model, word-count vectors for retrieval, and work run on the calling thread.
  */
 final class TestWiring {
 
@@ -37,6 +38,7 @@ final class TestWiring {
                 DiscoveryAdapters.standard(new RecordingHttpGateway(), duration -> { }),
                 new AnalysisAdapters((endpoint, description, attempt) -> {
                     throw new LlmUnavailableException("No model in this test", null);
-                }, Runnable::run));
+                }, Runnable::run),
+                new MatchingAdapters(new HashEmbeddingModel(), Runnable::run));
     }
 }

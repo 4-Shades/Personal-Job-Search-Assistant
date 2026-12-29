@@ -1,5 +1,6 @@
 package jobassistant.ui;
 
+import static jobassistant.testfixtures.EvidenceBuilder.anEvidence;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.testfx.util.WaitForAsyncUtils.waitForFxEvents;
 
@@ -31,6 +32,7 @@ import org.testfx.framework.junit5.Start;
 /** Wiring: paste a job, analyze it with a scripted model, and read the result, by keyboard (SRS-21, SRS-72). */
 @Tag("ui")
 @Tag("SRS-21")
+@Tag("SRS-31")
 @Tag("SRS-70")
 @Tag("SRS-72")
 @ExtendWith(ApplicationExtension.class)
@@ -56,7 +58,13 @@ class AnalyzeJobFlowTest {
     @DisplayName("the requirements are shown and are still there after the vault is reopened")
     void analyze(FxRobot robot) {
         Path data = root.resolve("data");
-        new H2Vaults(VaultFixture.settings()).create(data, VaultFixture.PASSPHRASE.toCharArray()).close();
+        try (VaultSession session = new H2Vaults(VaultFixture.settings()).create(data,
+                VaultFixture.PASSPHRASE.toCharArray())) {
+            session.transactions().run(() -> {
+                session.evidence().save(anEvidence().skill("Java").build());
+                session.evidence().save(anEvidence().inferred().skill("Spring Boot").build());
+            });
+        }
         new PropertiesAppConfigStore(root.resolve("config")).saveDataFolder(data);
         var chat = ScriptedChatModel.replying(ExtractionReplies.PROSE, ExtractionReplies.VALID);
         Wiring wiring = TestWiring.in(root, StubOllamaHealth.ready()).withAnalysis(
@@ -88,7 +96,8 @@ class AnalyzeJobFlowTest {
         assertThat(robot.lookup("#analysisMessage").queryAs(Label.class).getText()).endsWith("5 requirements.");
         Keys.tabTo(robot, stage, "#jobRequirements");
         assertThat(robot.lookup("#jobRequirements").queryListView().getItems().stream().map(Object::toString))
-                .contains("Required technology: Java 17", "Preferred technology: Kubernetes",
+                .contains("Required technology: Java 17 - Partial", "    Evidence: Java (Entered by user)",
+                        "Required technology: Spring Boot - Missing", "Preferred technology: Kubernetes - Missing",
                         "Minimum experience: 2 years", "Work arrangement: Hybrid", "Deadline: 2027-01-31");
         assertThat(chat.requests()).hasSize(2);
         robot.interact(stage::close);

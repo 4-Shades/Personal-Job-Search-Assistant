@@ -1,6 +1,5 @@
 package jobassistant.ui.jobs;
 
-import java.util.List;
 import java.util.function.Function;
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyStringWrapper;
@@ -147,7 +146,7 @@ public final class JobsView {
         message.setWrapText(true);
         message.textProperty().bind(model.analysisMessage());
 
-        ListView<String> requirements = new ListView<>();
+        ListView<String> requirements = new ListView<>(model.details());
         requirements.setId("jobRequirements");
         requirements.setPlaceholder(new Label("Choose Analyze to read this job's requirements."));
         TextArea description = new TextArea();
@@ -156,7 +155,6 @@ public final class JobsView {
         description.setWrapText(true);
         TextAreas.tabMovesFocus(description);
         model.selected().addListener((observable, old, row) -> {
-            requirements.getItems().setAll(row == null ? List.of() : row.details());
             description.setText(row == null ? "" : row.job().description());
         });
         HBox.setHgrow(requirements, Priority.ALWAYS);
