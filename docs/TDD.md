@@ -247,19 +247,23 @@ void sameListingTwiceYieldsOneJob() {
 
 A claim is valid only if every evidence item it links to exists and is Verified, and if the claim's checkable facts (years, employers, certifications, titles, dates) agree with that evidence.
 
-- [ ] a claim with no evidence links is flagged (SRS-36, SRS-39)
-- [ ] a claim linked only to Inferred evidence is flagged
-- [ ] a claim linked to deleted evidence is flagged
-- [ ] a claim linked to Verified evidence is valid
-- [ ] a claim stating more years of experience than Verified evidence supports is flagged (SRS-38)
-- [ ] a claim naming a certification not in the profile is flagged (V2)
-- [ ] a claim naming an employer not in the profile is flagged
-- [ ] a document with any flagged claim cannot be exported (SRS-39)
-- [ ] removing the flagged claim makes the document exportable
-- [ ] confirming the linked Inferred item clears the flag
-- [ ] after an edit, only changed claims are revalidated (SRS-41)
-- [ ] an edited claim that is no longer supported is flagged
-- [ ] structured fields (employer, title, dates, education, certifications) are never treated as claims for the LLM to rewrite (SRS-37)
+Checked in phase 17 (`ClaimValidatorTest`, `ClaimSamplesTest`, `DocumentReviewTest`; decision 0013).
+
+- [x] a claim with no evidence links is flagged (SRS-36, SRS-39)
+- [x] a claim linked only to Inferred evidence is flagged
+- [x] a claim linked to deleted evidence is flagged
+- [x] a claim linked to Verified evidence is valid
+- [x] a claim stating more years of experience than Verified evidence supports is flagged (SRS-38)
+- [x] a claim naming a certification not in the profile is flagged (V2)
+- [x] a claim naming an employer not in the profile is flagged
+- [x] a document with any flagged claim cannot be exported (SRS-39)
+- [x] removing the flagged claim makes the document exportable
+- [x] confirming the linked Inferred item clears the flag
+- [x] after an edit, only changed claims are revalidated (SRS-41)
+- [x] an edited claim that is no longer supported is flagged
+- [x] structured fields (employer, title, dates, education, certifications) are never treated as claims for the LLM to rewrite (SRS-37)
+- [x] added: numbers, names, degrees, and words for leading, awards and results must be in the linked evidence (SRS-38)
+- [x] added: export checks against the evidence as it is at that moment (SRS-39)
 
 The LLM may help find which evidence a drafted sentence relies on, but the final decision is deterministic code in `ClaimValidator`. That keeps the rule testable without a model, and a 3B model cannot approve its own claims.
 
@@ -267,16 +271,20 @@ The LLM may help find which evidence a drafted sentence relies on, but the final
 
 An approval is bound to a content hash of the package: document version identifiers, the bytes of each document and the field values. Any change gives a different hash, and the approval no longer matches.
 
-- [ ] a new package is not approved
-- [ ] approving records the approval time and the package hash
-- [ ] submission of an unapproved package throws `NotApprovedException` and calls no `SubmissionChannel` (V4)
-- [ ] changing a field value voids approval (SRS-47)
-- [ ] replacing a document version voids approval
-- [ ] re-approving the changed package allows submission
-- [ ] approving one package does not approve another
-- [ ] approval cannot be granted by the scheduler, headless run or any code path except the user action in the UI layer (SRS-46): the `approve` method takes a `UserApproval` token that only the UI controller can create
-- [ ] an earlier application for the same company and position produces a warning before approval (SRS-51)
-- [ ] a submission whose outcome is unknown is not retried automatically (SRS-65, assumption A10)
+Checked in phase 17 (`ApprovalGateTest`, `SubmitApplicationTest`, `ArchitectureTest`; decision 0013). Phase 24 connects the gate to the interface and the vault.
+
+- [x] a new package is not approved
+- [x] approving records the approval time and the package hash
+- [x] submission of an unapproved package throws `NotApprovedException` and calls no `SubmissionChannel` (V4)
+- [x] changing a field value voids approval (SRS-47)
+- [x] replacing a document version voids approval
+- [x] re-approving the changed package allows submission
+- [x] approving one package does not approve another
+- [x] approval cannot be granted by the scheduler, headless run or any code path except the user action in the UI layer (SRS-46): the `approve` method takes a `UserApproval` token that only the UI controller can create
+- [x] an earlier application for the same company and position produces a warning before approval (SRS-51)
+- [x] a submission whose outcome is unknown is not retried automatically (SRS-65, assumption A10)
+- [x] added: only `SubmitApplication` may call a `SubmissionChannel` (SRS-46)
+- [x] added: changing a value and changing it back needs approval again (SRS-47)
 
 ```java
 @Test
@@ -285,13 +293,13 @@ An approval is bound to a content hash of the package: document version identifi
 void changeAfterApprovalVoidsIt() {
     var channel = new RecordingSubmissionChannel();
     var pkg = aPackage().field("expectedSalary", "40000").build();
-    var gate = new ApprovalGate();
+    var gate = new ApprovalGate(clock);
 
     gate.approve(pkg, UserApprovalFixture.token());
-    Package edited = pkg.withField("expectedSalary", "45000");
+    ApplicationPackage edited = pkg.withField("expectedSalary", "45000");
 
     assertThat(gate.isApproved(edited)).isFalse();
-    assertThatThrownBy(() -> new SubmitApplication(gate, channel).submit(edited))
+    assertThatThrownBy(() -> new SubmitApplication(gate, channel, log, clock).submit(edited))
             .isInstanceOf(NotApprovedException.class);
     assertThat(channel.sent()).isEmpty();
 }
@@ -367,7 +375,7 @@ All checked in phase 13 (`DiscoverJobsTest`, `ManageSourcesTest`; decision 0009)
 
 ### 6.11 Evidence and profile (`domain.evidence`, `domain.profile`)
 
-Changes only the user may make take a `UserEdit` token: entering an item by hand, confirming or editing an item, and changing a structured field. `ArchitectureTest` (ArchUnit) checks that only `jobassistant.ui` creates a token and that no class keeps one in a field. It also runs each rule against a class that breaks it, so a rule that matches nothing fails. `UserApproval` (6.5) will use the same rules.
+Changes only the user may make take a `UserEdit` token: entering an item by hand, confirming or editing an item, and changing a structured field. `ArchitectureTest` (ArchUnit) checks that only `jobassistant.ui` creates a token and that no class keeps one in a field. It also runs each rule against a class that breaks it, so a rule that matches nothing fails. `UserApproval` (6.5) follows the same rules.
 
 - [x] an item derived from a document or repository starts Inferred and records its source (SRS-9, SRS-10)
 - [x] a derived item cannot name the user as its source

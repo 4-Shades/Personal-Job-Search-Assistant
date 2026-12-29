@@ -7,7 +7,7 @@ package jobassistant.domain;
  * <p>Only code in {@code jobassistant.ui}, in response to a user action, may call
  * {@link #fromUserAction()}, and no class may keep a token in a field. {@code ArchitectureTest}
  * enforces both, so an import, analysis, generation or scheduled run has no way to make these
- * changes. The approval token for submission (SRS-46) will follow the same pattern.
+ * changes. {@link UserApproval} follows the same pattern for submission (SRS-46).
  */
 public final class UserEdit {
 

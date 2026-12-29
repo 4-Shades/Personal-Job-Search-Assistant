@@ -9,8 +9,12 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
+import jobassistant.app.application.SubmitApplication;
+import jobassistant.app.port.SubmissionChannel;
 import jobassistant.architecture.violations.ImporterThatForgesUserEdits;
 import jobassistant.architecture.violations.RepositoryOutsidePersistence;
+import jobassistant.architecture.violations.SchedulerThatForgesApprovals;
+import jobassistant.domain.UserApproval;
 import jobassistant.domain.UserEdit;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -38,6 +42,22 @@ class ArchitectureTest {
     static final ArchRule NO_STORED_USER_EDITS = noFields()
             .should().haveRawType(UserEdit.class)
             .because("a user edit is for one action and must not be kept for later use");
+
+    /** SRS-46, V4: a scheduled or headless run has no way to approve. */
+    static final ArchRule ONLY_UI_CREATES_APPROVALS = noClasses()
+            .that().resideOutsideOfPackage(UI)
+            .should().accessTargetWhere(Targets.USER_APPROVAL_FACTORY)
+            .because("only the user may approve an application (SRS-46)");
+
+    static final ArchRule NO_STORED_APPROVAL_TOKENS = noFields()
+            .should().haveRawType(UserApproval.class)
+            .because("an approval token is for one package and must not be kept for another");
+
+    /** SRS-46, V4: every path to an employer goes through the approval gate. */
+    static final ArchRule ONLY_THE_USE_CASE_SUBMITS = noClasses()
+            .that().doNotHaveFullyQualifiedName(SubmitApplication.class.getName())
+            .should().accessTargetWhere(Targets.SUBMIT)
+            .because("only SubmitApplication checks the approval before sending (SRS-46)");
 
     /** domain/package-info.java: the domain depends on nothing outside the JDK. */
     static final ArchRule DOMAIN_IS_PURE = classes()
@@ -98,6 +118,16 @@ class ArchitectureTest {
         @DisplayName("no class keeps a user edit in a field")
         void noStoredUserEdits() {
             NO_STORED_USER_EDITS.check(production);
+        }
+
+        @Test
+        @Tag("SRS-46")
+        @Tag("V4")
+        @DisplayName("only the interface approves, no class keeps the token, and only the use case submits")
+        void approvals() {
+            ONLY_UI_CREATES_APPROVALS.check(production);
+            NO_STORED_APPROVAL_TOKENS.check(production);
+            ONLY_THE_USE_CASE_SUBMITS.check(production);
         }
 
         @Test
@@ -163,6 +193,20 @@ class ArchitectureTest {
             assertThat(result.getFailureReport().getDetails())
                     .anyMatch(line -> line.contains("forgeVerified()"))
                     .anyMatch(line -> line.contains("forgeProfile()"));
+        }
+
+        @Test
+        @DisplayName("a scheduler that approves, keeps the token or sends past the gate is caught")
+        void forgedApprovalIsCaught() {
+            JavaClasses scheduler = new ClassFileImporter().importClasses(SchedulerThatForgesApprovals.class,
+                    UserApproval.class, SubmissionChannel.class);
+
+            assertThat(ONLY_UI_CREATES_APPROVALS.evaluate(scheduler).getFailureReport().getDetails())
+                    .anyMatch(line -> line.contains("SchedulerThatForgesApprovals.forge()"))
+                    .anyMatch(line -> line.contains("SchedulerThatForgesApprovals.forgeLater()"));
+            assertThat(NO_STORED_APPROVAL_TOKENS.evaluate(scheduler).hasViolation()).isTrue();
+            assertThat(ONLY_THE_USE_CASE_SUBMITS.evaluate(scheduler).getFailureReport().getDetails())
+                    .anyMatch(line -> line.contains("sendPastTheGate"));
         }
 
         @Test

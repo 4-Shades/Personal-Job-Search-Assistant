@@ -7,7 +7,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -121,7 +120,7 @@ public final class FactorRules {
         List<String> why = new ArrayList<>();
         if (job.minimumYears().isPresent()) {
             int asked = job.minimumYears().getAsInt();
-            int months = months(profile.employments(), today);
+            int months = Employment.months(profile.employments(), today);
             parts.add(asked == 0 ? 1.0 : Math.min(1.0, months / (12.0 * asked)));
             // Rounded down, so that "3.0 of 3 years" is never shown for less than 3.
             why.add(asked == 0 ? "No minimum years of employment" : BigDecimal.valueOf(months)
@@ -140,19 +139,6 @@ public final class FactorRules {
         } else {
             set(Factor.EXPERIENCE, average(parts), why);
         }
-    }
-
-    /** The months with at least one job, up to today. */
-    private static int months(List<Employment> employments, YearMonth today) {
-        Set<YearMonth> worked = new HashSet<>();
-        for (Employment employment : employments) {
-            YearMonth end = employment.end().map(last -> last.plusMonths(1)).filter(after -> after.isBefore(today))
-                    .orElse(today);
-            for (YearMonth month = employment.start(); month.isBefore(end); month = month.plusMonths(1)) {
-                worked.add(month);
-            }
-        }
-        return worked.size();
     }
 
     private void projects(Job job, List<ProjectFit> projects) {

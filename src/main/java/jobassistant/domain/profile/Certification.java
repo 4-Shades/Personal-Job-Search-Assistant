@@ -21,6 +21,11 @@ public record Certification(String name, String issuer, YearMonth issued, Option
         return new Certification(name, issuer, issued, Optional.of(expires));
     }
 
+    /** Whether it was issued by that month and had not expired before it. */
+    public boolean isValidIn(YearMonth month) {
+        return !issued.isAfter(month) && expires.filter(month::isAfter).isEmpty();
+    }
+
     @Override
     public String kind() {
         return "certification";

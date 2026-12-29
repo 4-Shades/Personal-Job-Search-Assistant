@@ -60,8 +60,7 @@ public final class StrengthRule {
             return MatchStrength.MISSING;
         }
         boolean held = switch (field) {
-            case Certification certification -> !certification.issued().isAfter(today)
-                    && certification.expires().filter(today::isAfter).isEmpty();
+            case Certification certification -> certification.isValidIn(today);
             case Education education -> !education.start().isAfter(today);
             case Employment employment -> false;
         };
@@ -70,7 +69,7 @@ public final class StrengthRule {
         }
         boolean named = ExactName.in(requirement.text(), nameOf(field));
         boolean completed = !(field instanceof Education education)
-                || education.end().filter(end -> !end.isAfter(today)).isPresent();
+                || education.isCompletedBy(today);
         return named && completed ? MatchStrength.STRONG : partialIf(named || similarity >= QUALIFICATION_PARTIAL);
     }
 

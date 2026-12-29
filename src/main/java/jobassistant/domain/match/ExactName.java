@@ -10,7 +10,7 @@ import java.util.stream.Collectors;
  * "JavaScript". Case does not matter, except for names of one or two letters, such as Go, R and C,
  * which are also ordinary words or parts of others.
  */
-final class ExactName {
+public final class ExactName {
 
     private static final int SHORT = 2;
     private static final Pattern SEPARATE_VERSION = Pattern.compile("^(.+?)\\s+v?\\d[\\dx.]*\\+?$");
@@ -20,7 +20,7 @@ final class ExactName {
     private ExactName() {
     }
 
-    static boolean in(String name, String text) {
+    public static boolean in(String name, String text) {
         String wanted = name.strip();
         boolean isShort = wanted.length() <= SHORT;
         String words = Arrays.stream(wanted.split("[\\s-]+")).filter(word -> !word.isEmpty()).map(Pattern::quote)

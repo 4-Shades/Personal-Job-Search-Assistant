@@ -21,6 +21,11 @@ public record Education(String institution, String qualification, YearMonth star
         return new Education(institution, qualification, start, Optional.empty());
     }
 
+    /** Whether it ended by that month. */
+    public boolean isCompletedBy(YearMonth today) {
+        return end.filter(last -> !last.isAfter(today)).isPresent();
+    }
+
     @Override
     public String kind() {
         return "education entry";
