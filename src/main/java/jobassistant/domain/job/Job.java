@@ -76,6 +76,13 @@ public record Job(
                 minimumYears, deadline, postedOn, discoveredAt, state, newRequirements);
     }
 
+    /** The same job with what it states besides requirements corrected by the user (SRS-24). */
+    public Job withStated(WorkArrangement newArrangement, OptionalInt years, Optional<LocalDate> newDeadline,
+            AnalysisState state) {
+        return new Job(id, source, sourceJobId, title, company, location, url, description, newArrangement, years,
+                newDeadline, postedOn, discoveredAt, state, requirements);
+    }
+
     /**
      * The job with what extraction read from its description (SRS-21). A deadline already stated by
      * the user or the source is kept, because it is more reliable than the model's reading.

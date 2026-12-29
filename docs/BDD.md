@@ -985,6 +985,7 @@ Feature: Interview preparation and outcome analysis
 | A10 | Submission retry | A submission whose outcome is unknown is never retried automatically | SRS-65 |
 | A11 | Runner | **Confirmed 2026-12-21 (decision 0001).** Gherkin kept as specification, implemented as JUnit 5 `@Nested` tests, so no Cucumber dependency is added | Section 1 |
 | A12 | Manually added evidence | **Confirmed 2026-12-21 (decision 0002).** Evidence the user enters by hand starts Verified | SRS-8, SRS-10 |
+| A13 | Factor values | Proposed in phase 16 (decision 0012). S and T: covered share, with Partial and preferred items at half. E: average of years and qualifications. P: similarity of the best Verified project to the role, from 0.60 (0) to 0.75 (1). C: average of role, location and work arrangement against the targets | SRS-26, SRS-30 |
 
 ## 15. Traceability
 

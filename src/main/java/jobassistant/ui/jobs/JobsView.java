@@ -1,17 +1,23 @@
 package jobassistant.ui.jobs;
 
+import java.util.Comparator;
+import java.util.Locale;
 import java.util.function.Function;
 import javafx.application.Platform;
+import javafx.beans.binding.Bindings;
 import javafx.beans.property.ReadOnlyStringWrapper;
 import javafx.beans.property.StringProperty;
+import javafx.beans.value.ObservableValue;
+import javafx.collections.transformation.SortedList;
 import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.Parent;
-import javafx.beans.binding.Bindings;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
-import javafx.scene.control.ListView;
 import javafx.scene.control.Label;
+import javafx.scene.control.ListView;
 import javafx.scene.control.ProgressIndicator;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
@@ -22,6 +28,8 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.util.StringConverter;
+import jobassistant.domain.job.RequirementCategory;
+import jobassistant.domain.job.WorkArrangement;
 import jobassistant.domain.source.SourceKind;
 import jobassistant.ui.TextAreas;
 
@@ -82,10 +90,19 @@ public final class JobsView {
             }
         });
 
-        TableView<JobRow> table = new TableView<>(model.rows());
+        // Unsorted, the rows stay in the model's order, by score. A clicked column sorts them its way.
+        SortedList<JobRow> sorted = new SortedList<>(model.rows());
+        TableView<JobRow> table = new TableView<>(sorted);
+        sorted.comparatorProperty().bind(table.comparatorProperty());
         table.setId("jobTable");
-        table.setPlaceholder(new Label("No jobs yet. Paste one to start."));
+        table.setPrefHeight(200);
+        table.setMinHeight(110);
+        table.setPlaceholder(new Label("No jobs to show. Paste one, or clear the filters."));
+        TableColumn<JobRow, String> score = column("Score", JobRow::score, 80);
+        score.setComparator(Comparator.comparingDouble(JobsView::sortable));
+        table.getColumns().add(score);
         table.getColumns().add(column("Title", JobRow::title, 200));
+        table.getColumns().add(column("Missing required", JobRow::missing, 130));
         table.getColumns().add(column("Company", JobRow::company, 150));
         table.getColumns().add(column("Location", JobRow::location, 120));
         table.getColumns().add(column("Deadline", JobRow::deadline, 90));
@@ -96,17 +113,11 @@ public final class JobsView {
         table.getColumns().add(column("URL", JobRow::url, 220));
         table.getSelectionModel().selectedItemProperty().addListener((observable, old, row) -> {
             if (row != null) {
-                model.selected().set(row);
+                model.select(row);
             }
         });
-        model.selected().addListener((observable, old, row) -> {
-            if (row == null) {
-                table.getSelectionModel().clearSelection();
-            } else if (row != table.getSelectionModel().getSelectedItem()) {
-                table.getSelectionModel().select(row);
-                table.scrollTo(row);
-            }
-        });
+        model.selected().addListener((observable, old, row) -> showSelection(table, row));
+        model.timesShown().addListener((observable, old, times) -> showSelection(table, model.selected().get()));
         VBox.setVgrow(table, Priority.ALWAYS);
 
         Label flag = new Label();
@@ -121,7 +132,7 @@ public final class JobsView {
         review.managedProperty().bind(review.visibleProperty());
 
         root = new VBox(8, new HBox(8, paste, run, manageSources, sourceMessage), sourcePanel, log,
-                new HBox(8, message), pasteForm, table, review, analysisPanel(model));
+                new HBox(8, message), pasteForm, filters(model), table, review, analysisPanel(model));
         root.setPadding(new Insets(12));
     }
 
@@ -129,8 +140,118 @@ public final class JobsView {
         return root;
     }
 
+    private static void showSelection(TableView<JobRow> table, JobRow row) {
+        if (row == null) {
+            table.getSelectionModel().clearSelection();
+        } else if (row != table.getSelectionModel().getSelectedItem()) {
+            table.getSelectionModel().select(row);
+            table.scrollTo(row);
+        }
+    }
+
+    private static double sortable(String score) {
+        try {
+            return Double.parseDouble(score);
+        } catch (NumberFormatException e) {
+            return -1;
+        }
+    }
+
+    /** Score, location and deadline filters (SRS-33), and the progress of scoring (SRS-70). */
+    private static Parent filters(JobsViewModel model) {
+        TextField minimum = field("minimumScore", "0 to 100", model.minimumScore());
+        minimum.setPrefColumnCount(5);
+        TextField place = field("locationFilter", "Any", model.locationFilter());
+        place.setPrefColumnCount(10);
+        TextField before = field("deadlineBefore", "YYYY-MM-DD", model.deadlineBefore());
+        before.setPrefColumnCount(8);
+        Label found = new Label();
+        found.setId("filterMessage");
+        found.textProperty().bind(model.filterMessage());
+        Label scoring = new Label("Scoring jobs...");
+        scoring.setId("scoringProgress");
+        shownWhen(scoring, model.scoring());
+        Label failed = new Label("The jobs could not be scored.");
+        shownWhen(failed, model.scoringFailed());
+        Button retry = button("retryScoring", "Try again", model::rescore);
+        shownWhen(retry, model.scoringFailed());
+        HBox filters = new HBox(8, caption("Minimum score", minimum), minimum, caption("Location", place), place,
+                caption("Deadline before", before), before,
+                button("clearFilters", "Clear filters", model::clearFilters), found, scoring, failed, retry);
+        filters.setAlignment(Pos.CENTER_LEFT);
+        return filters;
+    }
+
+    /** Corrects the requirement chosen in the match details, or adds one (SRS-24). */
+    private static Parent editor(JobsViewModel model) {
+        RequirementEditor editor = model.editor();
+        ComboBox<RequirementCategory> category = choice("requirementCategory", RequirementCategory.values(),
+                value -> value.name().charAt(0) + value.name().substring(1).toLowerCase(Locale.ROOT));
+        category.valueProperty().bindBidirectional(editor.category());
+        CheckBox required = new CheckBox("Required");
+        required.setId("requirementRequired");
+        required.selectedProperty().bindBidirectional(editor.required());
+        TextField text = field("requirementText", "Select a line above to correct it, or type a new one", editor.text());
+        HBox.setHgrow(text, Priority.ALWAYS);
+        Button save = button("saveRequirement", "Save change", editor::saveChange);
+        save.disableProperty().bind(editor.canChange().not());
+        Button remove = button("removeRequirement", "Remove", editor::remove);
+        remove.disableProperty().bind(editor.canChange().not());
+        HBox requirement = new HBox(8, caption("Requirement", text), category, required, text, save,
+                button("addRequirement", "Add", editor::add), remove);
+        requirement.setAlignment(Pos.CENTER_LEFT);
+
+        TextField years = field("statedYears", "", editor.years());
+        years.setPrefColumnCount(3);
+        ComboBox<WorkArrangement> arrangement = choice("statedArrangement", WorkArrangement.values(),
+                WorkArrangement::label);
+        arrangement.valueProperty().bindBidirectional(editor.arrangement());
+        TextField deadline = field("statedDeadline", "YYYY-MM-DD", editor.deadline());
+        deadline.setPrefColumnCount(8);
+        Label message = new Label();
+        message.setId("requirementMessage");
+        message.textProperty().bind(editor.message());
+        HBox stated = new HBox(8, caption("Minimum years", years), years, caption("Work arrangement", arrangement),
+                arrangement, caption("Deadline", deadline), deadline,
+                button("saveStated", "Save these", editor::saveStated), message);
+        stated.setAlignment(Pos.CENTER_LEFT);
+        VBox form = new VBox(6, requirement, stated);
+        // A running analysis would replace a correction made meanwhile.
+        form.disableProperty().bind(model.analyzing());
+        return form;
+    }
+
+    private static <T> ComboBox<T> choice(String id, T[] values, Function<T, String> label) {
+        ComboBox<T> choice = new ComboBox<>();
+        choice.setId(id);
+        choice.getItems().setAll(values);
+        choice.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(T value) {
+                return value == null ? "" : label.apply(value);
+            }
+
+            @Override
+            public T fromString(String text) {
+                return null;
+            }
+        });
+        return choice;
+    }
+
+    private static Label caption(String text, Node field) {
+        Label label = new Label(text);
+        label.setLabelFor(field);
+        return label;
+    }
+
+    private static void shownWhen(Node node, ObservableValue<Boolean> shown) {
+        node.visibleProperty().bind(shown);
+        node.managedProperty().bind(node.visibleProperty());
+    }
+
     /**
-     * The selected job's requirements beside its description. Both are plain text controls, so nothing
+     * The selected job's match details beside its description. Both are plain text controls, so nothing
      * a listing contains is ever run (SRS-88).
      */
     private static Parent analysisPanel(JobsViewModel model) {
@@ -146,7 +267,23 @@ public final class JobsView {
         message.setWrapText(true);
         message.textProperty().bind(model.analysisMessage());
 
-        ListView<String> requirements = new ListView<>(model.details());
+        Button replace = button("replaceYes", "Analyze again", model::confirmReplace);
+        HBox ask = new HBox(8, new Label("Analyzing again replaces the requirements and any corrections you made."),
+                replace, button("replaceNo", "Keep", model::cancelReplace));
+        ask.setAlignment(Pos.CENTER_LEFT);
+        shownWhen(ask, model.replacePending());
+        model.replacePending().addListener((observable, old, pending) -> {
+            if (pending) {
+                Platform.runLater(replace::requestFocus);
+            }
+        });
+
+        ListView<DetailLine> requirements = new ListView<>(model.details());
+        requirements.getSelectionModel().selectedItemProperty().addListener((observable, old, line) -> {
+            if (line != null) {
+                model.editor().choose(line);
+            }
+        });
         requirements.setId("jobRequirements");
         requirements.setPlaceholder(new Label("Choose Analyze to read this job's requirements."));
         TextArea description = new TextArea();
@@ -160,29 +297,19 @@ public final class JobsView {
         HBox.setHgrow(requirements, Priority.ALWAYS);
         HBox.setHgrow(description, Priority.ALWAYS);
         HBox details = new HBox(8, requirements, description);
-        details.setPrefHeight(190);
-        details.setMinHeight(120);
-        details.visibleProperty().bind(model.selected().isNotNull());
-        details.managedProperty().bind(details.visibleProperty());
-        return new VBox(6, new HBox(8, analyze, progress, message), details);
+        // The details explain the score, so they get more room than the description and the table.
+        requirements.setPrefWidth(620);
+        description.setPrefWidth(380);
+        details.setPrefHeight(320);
+        details.setMinHeight(160);
+        VBox selected = new VBox(6, details, editor(model));
+        shownWhen(selected, model.selected().isNotNull());
+        return new VBox(6, new HBox(8, analyze, progress, message), ask, selected);
     }
 
     /** Add, permit and remove sources. Permission is the user's own reading of the site's terms (SRS-14). */
     private static Parent sourcePanel(SourcesViewModel model) {
-        ComboBox<SourceKind> kind = new ComboBox<>();
-        kind.setId("sourceKind");
-        kind.getItems().setAll(SourceKind.values());
-        kind.setConverter(new StringConverter<>() {
-            @Override
-            public String toString(SourceKind value) {
-                return value == null ? "" : SourceRow.kindLabel(value);
-            }
-
-            @Override
-            public SourceKind fromString(String text) {
-                return null;
-            }
-        });
+        ComboBox<SourceKind> kind = choice("sourceKind", SourceKind.values(), SourceRow::kindLabel);
         kind.valueProperty().bindBidirectional(model.kind());
         CheckBox permitted = new CheckBox("Its terms allow automated access");
         permitted.setId("sourcePermitted");
@@ -227,10 +354,8 @@ public final class JobsView {
         return field;
     }
 
-    private static void row(GridPane form, int index, String caption, javafx.scene.Node field) {
-        Label label = new Label(caption);
-        label.setLabelFor(field);
-        form.addRow(index, label, field);
+    private static void row(GridPane form, int index, String caption, Node field) {
+        form.addRow(index, caption(caption, field), field);
     }
 
     private static TableColumn<JobRow, String> column(String title, Function<JobRow, String> value, double width) {

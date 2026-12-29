@@ -1,8 +1,14 @@
 package jobassistant.domain.match;
 
+import java.time.YearMonth;
 import jobassistant.domain.evidence.EvidenceItem;
 import jobassistant.domain.evidence.EvidenceType;
 import jobassistant.domain.job.JobRequirement;
+import jobassistant.domain.job.RequirementCategory;
+import jobassistant.domain.profile.Certification;
+import jobassistant.domain.profile.Education;
+import jobassistant.domain.profile.Employment;
+import jobassistant.domain.profile.StructuredField;
 
 /**
  * How strongly one evidence item supports one requirement (assumption A6, refined in decision
@@ -39,6 +45,41 @@ public final class StrengthRule {
                             || ExactName.in(ExactName.withoutVersion(requirement.text()), evidence.text()));
             case QUALIFICATION -> !isCredential(evidence.type()) ? MatchStrength.MISSING
                     : named ? MatchStrength.STRONG : partialIf(similarity >= QUALIFICATION_PARTIAL);
+        };
+    }
+
+    /**
+     * How strongly a profile entry supports a qualification; nothing else is supported by one. An
+     * expired certification does not count, and a degree in progress is at most Partial.
+     *
+     * @param similarity between the requirement and {@link #nameOf} the entry
+     */
+    public static MatchStrength strength(JobRequirement requirement, StructuredField field, double similarity,
+            YearMonth today) {
+        if (requirement.category() != RequirementCategory.QUALIFICATION) {
+            return MatchStrength.MISSING;
+        }
+        boolean held = switch (field) {
+            case Certification certification -> !certification.issued().isAfter(today)
+                    && certification.expires().filter(today::isAfter).isEmpty();
+            case Education education -> !education.start().isAfter(today);
+            case Employment employment -> false;
+        };
+        if (!held) {
+            return MatchStrength.MISSING;
+        }
+        boolean named = ExactName.in(requirement.text(), nameOf(field));
+        boolean completed = !(field instanceof Education education)
+                || education.end().filter(end -> !end.isAfter(today)).isPresent();
+        return named && completed ? MatchStrength.STRONG : partialIf(named || similarity >= QUALIFICATION_PARTIAL);
+    }
+
+    /** The degree, certification or job title, without the institution, issuer or employer. */
+    public static String nameOf(StructuredField field) {
+        return switch (field) {
+            case Certification certification -> certification.name();
+            case Education education -> education.qualification();
+            case Employment employment -> employment.title();
         };
     }
 

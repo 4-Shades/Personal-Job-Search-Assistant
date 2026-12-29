@@ -77,6 +77,7 @@ public final class ProfileViewModel {
             WorkArrangement.ONSITE, WorkArrangement.HYBRID, WorkArrangement.REMOTE);
 
     private final ManageProfile manage;
+    private final Runnable changed;
     private final ObservableList<FieldRow> fields = FXCollections.observableArrayList();
     private final ObjectProperty<FieldRow> selected = new SimpleObjectProperty<>();
     private final ObjectProperty<FieldKind> kind = new SimpleObjectProperty<>(FieldKind.EMPLOYMENT);
@@ -93,7 +94,13 @@ public final class ProfileViewModel {
     private final ObjectProperty<SuggestionRow> selectedSuggestion = new SimpleObjectProperty<>();
 
     public ProfileViewModel(ManageProfile manage) {
+        this(manage, () -> { });
+    }
+
+    /** @param changed run after the profile or the targets changed, to rescore the jobs */
+    public ProfileViewModel(ManageProfile manage, Runnable changed) {
         this.manage = Objects.requireNonNull(manage, "manage");
+        this.changed = Objects.requireNonNull(changed, "changed");
         TARGETABLE.forEach(arrangement -> arrangements.put(arrangement, new SimpleBooleanProperty()));
         selected.addListener((observable, old, row) -> {
             if (row != null) {
@@ -260,6 +267,7 @@ public final class ProfileViewModel {
         try {
             manage.saveTargets(new JobTargets(lines(roles.get()), lines(locations.get()), ticked));
             targetsMessage.set("Targets saved");
+            changed.run();
         } catch (IllegalArgumentException e) {
             targetsMessage.set(e.getMessage());
         }
@@ -279,6 +287,7 @@ public final class ProfileViewModel {
                 clearForm();
             }
             show(profile);
+            changed.run();
             if (select != null) {
                 fields.stream().filter(row -> row.field().equals(select)).findFirst().ifPresent(selected::set);
             }

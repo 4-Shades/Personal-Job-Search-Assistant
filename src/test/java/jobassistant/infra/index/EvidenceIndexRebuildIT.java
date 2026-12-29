@@ -5,6 +5,7 @@ import static jobassistant.testfixtures.JobBuilder.aJob;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import java.time.YearMonth;
 import java.util.List;
 import jobassistant.app.matching.MatchEvidence;
 import jobassistant.app.port.VaultSession;
@@ -12,6 +13,7 @@ import jobassistant.domain.job.Job;
 import jobassistant.domain.job.JobRequirement;
 import jobassistant.domain.job.RequirementCategory;
 import jobassistant.domain.match.RequirementMatch;
+import jobassistant.domain.profile.CandidateProfile;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.testfixtures.HashEmbeddingModel;
 import jobassistant.testfixtures.VaultFixture;
@@ -44,7 +46,8 @@ class EvidenceIndexRebuildIT {
                 }
                 session.evidence().save(anEvidence().inferred().skill("Docker").build());
             });
-            before = matching(session, new InMemoryEvidenceIndex(new HashEmbeddingModel())).match(job);
+            before = matching(session, new InMemoryEvidenceIndex(new HashEmbeddingModel())).matchAll(
+                    List.of(job), CandidateProfile.empty(), YearMonth.of(2027, 1)).getFirst().requirements();
         }
 
         try (VaultSession session = vaults.open(root.resolve("data"), VaultFixture.PASSPHRASE.toCharArray())) {
@@ -54,7 +57,8 @@ class EvidenceIndexRebuildIT {
             matching.rebuildIndex();
 
             assertThat(index.size()).isEqualTo(500);
-            assertThat(matching.match(job)).isEqualTo(before);
+            assertThat(matching.matchAll(List.of(job), CandidateProfile.empty(), YearMonth.of(2027, 1)).getFirst()
+                    .requirements()).isEqualTo(before);
         }
         assertThat(before.get(0).unconfirmed()).hasSize(1);
         assertThat(before.get(1).evidence()).isNotEmpty();

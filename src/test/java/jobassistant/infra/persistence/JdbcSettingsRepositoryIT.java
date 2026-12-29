@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
 import jobassistant.app.port.OllamaEndpoint;
+import jobassistant.domain.match.Weights;
 import jobassistant.infra.vault.H2Vault;
 import jobassistant.testfixtures.VaultFixture;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +20,26 @@ class JdbcSettingsRepositoryIT {
 
     @TempDir
     Path folder;
+
+    @Test
+    @Tag("SRS-29")
+    @DisplayName("a new vault has the default weights, and saved weights survive a restart")
+    void weights() {
+        Weights chosen = Weights.of(0.1, 0.2, 0.3, 0.15, 0.25);
+        try (H2Vault vault = VaultFixture.create(folder)) {
+            JdbcTransactions transactions = new JdbcTransactions(vault.dataSource());
+            JdbcSettingsRepository settings = new JdbcSettingsRepository(transactions);
+
+            assertThat(transactions.inTransaction(settings::weights)).isEqualTo(Weights.defaults());
+            transactions.run(() -> settings.saveWeights(chosen));
+        }
+
+        try (H2Vault vault = VaultFixture.open(folder)) {
+            JdbcTransactions transactions = new JdbcTransactions(vault.dataSource());
+            assertThat(transactions.inTransaction(new JdbcSettingsRepository(transactions)::weights))
+                    .isEqualTo(chosen);
+        }
+    }
 
     @Test
     @DisplayName("a new vault has the default address and model, and a saved endpoint survives a restart")

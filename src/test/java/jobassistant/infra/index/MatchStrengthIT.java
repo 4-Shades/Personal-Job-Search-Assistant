@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.InputStream;
+import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -16,6 +17,7 @@ import jobassistant.domain.job.JobRequirement;
 import jobassistant.domain.job.RequirementCategory;
 import jobassistant.domain.match.MatchStrength;
 import jobassistant.domain.match.RequirementMatch;
+import jobassistant.domain.profile.CandidateProfile;
 import jobassistant.testfixtures.ImmediateTransactions;
 import jobassistant.testfixtures.InMemoryEvidenceRepository;
 import jobassistant.testfixtures.JobBuilder;
@@ -44,8 +46,9 @@ class MatchStrengthIT {
             new InMemoryEvidenceIndex(new BgeEmbeddingModel()));
 
     private List<RequirementMatch> match(RequirementCategory category, String... texts) {
-        return matching.match(JobBuilder.aJob().requirements(Arrays.stream(texts)
-                .map(text -> JobRequirement.required(category, text)).toList()).build());
+        return matching.matchAll(List.of(JobBuilder.aJob().requirements(Arrays.stream(texts)
+                .map(text -> JobRequirement.required(category, text)).toList()).build()),
+                CandidateProfile.empty(), YearMonth.of(2027, 1)).getFirst().requirements();
     }
 
     private static List<String> notMissing(List<RequirementMatch> matches) {

@@ -18,7 +18,16 @@ public final class InMemoryEvidenceIndex implements EvidenceIndex {
     private record Entry(EvidenceItem item, float[] vector) {
     }
 
+    /** Requirement texts repeat with every rescore; at 384 numbers each this is at most about 15 MB. */
+    private static final int MAX_SEARCHED = 10_000;
+
     private final EmbeddingModel model;
+    private final Map<String, float[]> searched = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, float[]> eldest) {
+            return size() > MAX_SEARCHED;
+        }
+    };
     private Map<EvidenceId, Entry> entries = Map.of();
 
     public InMemoryEvidenceIndex(EmbeddingModel model) {
@@ -45,15 +54,29 @@ public final class InMemoryEvidenceIndex implements EvidenceIndex {
 
     @Override
     public synchronized List<Hit> search(String text, EvidenceStatus status) {
-        List<Entry> searched = entries.values().stream().filter(entry -> entry.item().status() == status).toList();
-        if (searched.isEmpty()) {
+        List<Entry> candidates = entries.values().stream().filter(entry -> entry.item().status() == status).toList();
+        if (candidates.isEmpty()) {
             return List.of();
         }
-        float[] query = unit(model.embedAll(List.of(text)).getFirst());
-        return searched.stream()
+        float[] query = vectorOf(text);
+        return candidates.stream()
                 .map(entry -> new Hit(entry.item(), dot(query, entry.vector())))
                 .sorted(Comparator.comparingDouble(Hit::similarity).reversed())
                 .toList();
+    }
+
+    @Override
+    public synchronized double similarity(String text, String other) {
+        return dot(vectorOf(text), vectorOf(other));
+    }
+
+    private float[] vectorOf(String text) {
+        float[] known = searched.get(text);
+        if (known == null) {
+            known = unit(model.embedAll(List.of(text)).getFirst());
+            searched.put(text, known);
+        }
+        return known;
     }
 
     @Override

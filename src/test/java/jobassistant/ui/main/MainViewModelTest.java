@@ -17,6 +17,7 @@ import jobassistant.domain.job.JobAnalysis;
 import jobassistant.domain.job.JobRequirement;
 import jobassistant.domain.job.RequirementCategory;
 import jobassistant.domain.job.WorkArrangement;
+import jobassistant.domain.match.Factor;
 import jobassistant.infra.github.GitHubApiClient;
 import jobassistant.testfixtures.FakeVaults;
 import jobassistant.testfixtures.HashEmbeddingModel;
@@ -26,6 +27,7 @@ import jobassistant.testfixtures.StubOllamaHealth;
 import jobassistant.ui.AnalysisAdapters;
 import jobassistant.ui.DiscoveryAdapters;
 import jobassistant.ui.MatchingAdapters;
+import jobassistant.ui.jobs.DetailLine;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -109,12 +111,42 @@ class MainViewModelTest {
         });
         MainViewModel model = open();
         model.jobs().selected().set(model.jobs().rows().getFirst());
-        assertThat(model.jobs().details()).first().isEqualTo("Required technology: COBOL - Strong");
+        assertThat(model.jobs().details()).extracting(DetailLine::text)
+                .contains("Required technology: COBOL - Strong");
+        assertThat(model.jobs().rows().getFirst().missing()).isEmpty();
 
         model.evidence().selected().set(model.evidence().rows().getFirst());
         model.evidence().requestDelete();
         model.evidence().confirmDelete();
 
-        assertThat(model.jobs().details()).first().isEqualTo("Required technology: COBOL - Missing");
+        assertThat(model.jobs().details()).extracting(DetailLine::text)
+                .contains("Required technology: COBOL - Missing");
+        assertThat(model.jobs().rows().getFirst().missing()).isEqualTo("Missing required: 1");
+    }
+
+    @Test
+    @Tag("SRS-29")
+    @Tag("SRS-30")
+    @DisplayName("saving weights or targets rescores the jobs")
+    void weightsAndTargetsReachJobs() {
+        session.transactions().run(() -> {
+            session.evidence().save(anEvidence().skill("COBOL").build());
+            session.jobs().save(aJob().title("Clerk").build().analyzed(new JobAnalysis(WorkArrangement.NOT_STATED,
+                    OptionalInt.empty(), Optional.empty(), List.of(
+                            JobRequirement.required(RequirementCategory.TECHNOLOGY, "COBOL"),
+                            JobRequirement.required(RequirementCategory.SKILL, "Mentoring")))));
+        });
+        MainViewModel model = open();
+        String first = model.jobs().rows().getFirst().score();
+
+        model.profile().roles().set("Clerk");
+        model.profile().saveTargets();
+        String withTargets = model.jobs().rows().getFirst().score();
+        model.weights().weight(Factor.SKILLS).set("0");
+        model.weights().weight(Factor.TECHNOLOGY).set("0.55");
+        model.weights().save();
+
+        assertThat(withTargets).isNotEqualTo(first);
+        assertThat(model.jobs().rows().getFirst().score()).isNotEqualTo(withTargets);
     }
 }

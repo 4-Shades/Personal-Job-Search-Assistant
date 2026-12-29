@@ -13,7 +13,9 @@ import jobassistant.app.jobs.JobIntake;
 import jobassistant.app.jobs.ManageJobs;
 import jobassistant.app.knowledge.ManageEvidence;
 import jobassistant.app.knowledge.ManageProfile;
+import jobassistant.app.matching.ManageWeights;
 import jobassistant.app.matching.MatchEvidence;
+import jobassistant.app.matching.ScoreJobs;
 import jobassistant.app.port.DocumentReader;
 import jobassistant.app.port.GitHubClient;
 import jobassistant.app.port.VaultSession;
@@ -30,12 +32,13 @@ import jobassistant.ui.jobs.JobsViewModel;
 import jobassistant.ui.jobs.SourcesViewModel;
 import jobassistant.ui.knowledge.EvidenceViewModel;
 import jobassistant.ui.knowledge.ImportViewModel;
+import jobassistant.ui.matching.WeightsViewModel;
 import jobassistant.ui.profile.ProfileViewModel;
 import jobassistant.ui.setup.OllamaCheckViewModel;
 
 /**
  * The main window after unlock (SRS-1): the Ollama status banner (SRS-3), the knowledge base,
- * profile and job views, and settings (SRS-2). Match details and document review follow.
+ * profile and job views, and settings (SRS-2). Document review follows.
  */
 public final class MainViewModel {
 
@@ -50,6 +53,7 @@ public final class MainViewModel {
     private final Executor matchingExecutor;
     private final Executor fx;
     private final JobsViewModel jobs;
+    private final WeightsViewModel weights;
     private final SourcesViewModel sources;
 
     /**
@@ -66,9 +70,9 @@ public final class MainViewModel {
         // Checking stores what was typed first, so the banner and later LLM requests use the same endpoint.
         this.ollama = new OllamaCheckViewModel(settings::save, background, fx, settings.current());
         this.evidence = new EvidenceViewModel(new ManageEvidence(session.transactions(), session.evidence()),
-                this::evidenceChanged);
+                this::rescoreJobs);
         this.profile = new ProfileViewModel(
-                new ManageProfile(session.transactions(), session.profile(), session.targets()));
+                new ManageProfile(session.transactions(), session.profile(), session.targets()), this::rescoreJobs);
         this.importer = new ImportViewModel(new ImportDocument(session.transactions(), documentReader,
                 session.documents(), session.evidence(), session.profile()), background, fx, imported -> {
                     evidence.load();
@@ -86,7 +90,12 @@ public final class MainViewModel {
         this.fx = fx;
         this.jobs = new JobsViewModel(new ManageJobs(session.transactions(), session.jobs(), session.duplicates()),
                 intake, new AnalyzeJob(session.transactions(), session.jobs(), session.settings(), analysis.reader()),
-                analysis.executor(), matchEvidence, matching.executor(), fx, clock.getZone());
+                analysis.executor(),
+                new ScoreJobs(session.transactions(), session.jobs(), matchEvidence, session.profile(),
+                        session.targets(), session.settings(), clock),
+                matching.executor(), fx, clock.getZone());
+        this.weights = new WeightsViewModel(new ManageWeights(session.transactions(), session.settings()),
+                this::rescoreJobs);
         this.sources = new SourcesViewModel(new ManageSources(session.transactions(), session.sources()),
                 new DiscoverJobs(session.transactions(), session.sources(), discovery.readers(), discovery.http(), intake,
                         clock, discovery.sleeper()),
@@ -103,13 +112,14 @@ public final class MainViewModel {
         profile.load();
         jobs.load();
         sources.load();
+        weights.load();
         githubSettings.load();
         ollama.check();
     }
 
-    /** The open job shows the evidence as it is now (SRS-11). */
-    private void evidenceChanged() {
-        jobs.refreshMatches();
+    /** The scores follow the evidence, profile, targets and weights as they are now (SRS-11, SRS-29). */
+    private void rescoreJobs() {
+        jobs.rescore();
     }
 
     public OllamaCheckViewModel ollama() {
@@ -138,6 +148,10 @@ public final class MainViewModel {
 
     public JobsViewModel jobs() {
         return jobs;
+    }
+
+    public WeightsViewModel weights() {
+        return weights;
     }
 
     public SourcesViewModel sources() {

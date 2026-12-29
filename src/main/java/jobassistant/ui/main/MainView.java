@@ -4,6 +4,7 @@ import javafx.beans.binding.Bindings;
 import javafx.geometry.Insets;
 import javafx.scene.Parent;
 import javafx.scene.control.Label;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
@@ -12,6 +13,7 @@ import jobassistant.ui.FilePicker;
 import jobassistant.ui.github.GitHubViews;
 import jobassistant.ui.jobs.JobsView;
 import jobassistant.ui.knowledge.EvidenceView;
+import jobassistant.ui.matching.WeightsView;
 import jobassistant.ui.profile.ProfileView;
 import jobassistant.ui.setup.OllamaCheckView;
 
@@ -31,6 +33,7 @@ public final class MainView {
         folder.setId("vaultFolder");
         VBox settings = new VBox(10, folder, new Label("Ollama"),
                 OllamaCheckView.settings(model.ollama(), "settings", "Save and check"),
+                new WeightsView(model.weights()).root(),
                 GitHubViews.settings(model.githubSettings()));
         settings.setPadding(new Insets(12));
 
@@ -39,7 +42,7 @@ public final class MainView {
                         GitHubViews.picker(model.githubImport())).root()),
                 tab("profileTab", "Profile", new ProfileView(model.profile()).root()),
                 tab("jobsTab", "Jobs", new JobsView(model.jobs(), model.sources()).root()),
-                tab("settingsTab", "Settings", settings));
+                tab("settingsTab", "Settings", scrolling(settings)));
         tabs.setId("mainTabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
@@ -49,6 +52,13 @@ public final class MainView {
 
     public Parent root() {
         return root;
+    }
+
+    private static ScrollPane scrolling(Parent content) {
+        ScrollPane pane = new ScrollPane(content);
+        pane.setFitToWidth(true);
+        pane.setFocusTraversable(false);
+        return pane;
     }
 
     private static Tab tab(String id, String title, Parent content) {

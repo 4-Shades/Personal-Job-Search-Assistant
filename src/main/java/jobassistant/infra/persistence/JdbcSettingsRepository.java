@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Objects;
 import jobassistant.app.port.OllamaEndpoint;
 import jobassistant.app.port.SettingsRepository;
+import jobassistant.domain.match.Factor;
+import jobassistant.domain.match.Weights;
 
 /** Settings as key and value rows in {@code app_setting}. */
 public final class JdbcSettingsRepository implements SettingsRepository {
@@ -23,20 +25,7 @@ public final class JdbcSettingsRepository implements SettingsRepository {
 
     @Override
     public OllamaEndpoint ollamaEndpoint() {
-        Map<String, String> values = Jdbc.call(() -> {
-            Map<String, String> found = new HashMap<>();
-            try (PreparedStatement select = transactions.connection().prepareStatement(
-                    "SELECT setting_key, setting_value FROM app_setting WHERE setting_key IN (?, ?)")) {
-                select.setString(1, OLLAMA_ADDRESS);
-                select.setString(2, OLLAMA_MODEL);
-                try (ResultSet rows = select.executeQuery()) {
-                    while (rows.next()) {
-                        found.put(rows.getString(1), rows.getString(2));
-                    }
-                }
-            }
-            return found;
-        });
+        Map<String, String> values = all();
         OllamaEndpoint defaults = OllamaEndpoint.defaults();
         return new OllamaEndpoint(
                 values.containsKey(OLLAMA_ADDRESS) ? URI.create(values.get(OLLAMA_ADDRESS)) : defaults.address(),
@@ -48,6 +37,45 @@ public final class JdbcSettingsRepository implements SettingsRepository {
         Objects.requireNonNull(endpoint, "endpoint");
         put(OLLAMA_ADDRESS, endpoint.address().toString());
         put(OLLAMA_MODEL, endpoint.model());
+    }
+
+    @Override
+    public Weights weights() {
+        Map<String, String> values = all();
+        double[] stored = new double[Factor.values().length];
+        for (Factor factor : Factor.values()) {
+            String value = values.get(weightKey(factor));
+            if (value == null) {
+                return Weights.defaults();
+            }
+            stored[factor.ordinal()] = Double.parseDouble(value);
+        }
+        return Weights.of(stored[0], stored[1], stored[2], stored[3], stored[4]);
+    }
+
+    /** Use inside a transaction, so that all five are stored or none. */
+    @Override
+    public void saveWeights(Weights weights) {
+        Objects.requireNonNull(weights, "weights");
+        weights.asMap().forEach((factor, weight) -> put(weightKey(factor), Double.toString(weight)));
+    }
+
+    private static String weightKey(Factor factor) {
+        return "weight." + factor.code();
+    }
+
+    private Map<String, String> all() {
+        return Jdbc.call(() -> {
+            Map<String, String> found = new HashMap<>();
+            try (PreparedStatement select = transactions.connection().prepareStatement(
+                    "SELECT setting_key, setting_value FROM app_setting");
+                    ResultSet rows = select.executeQuery()) {
+                while (rows.next()) {
+                    found.put(rows.getString(1), rows.getString(2));
+                }
+            }
+            return found;
+        });
     }
 
     private void put(String key, String value) {

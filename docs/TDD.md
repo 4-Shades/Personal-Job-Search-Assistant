@@ -153,11 +153,19 @@ Test list:
 - [x] returns 0 when every factor is 0 and 100 when every factor is 1
 - [x] returns "Not scorable" rather than dividing by zero when nothing is stated (also when every stated factor has weight 0)
 - [x] rejects a factor value below 0 or above 1
-- [ ] uses only Verified evidence when computing factor values (SRS-27) (phase 16)
-- [ ] the same requirement is never counted in both S and T (SRS 2.2.4) (phase 16)
+- [x] uses only Verified evidence when computing factor values (SRS-27) (phase 16: `ScoreJobsTest`)
+- [x] the same requirement is never counted in both S and T (SRS 2.2.4) (phase 16: `FactorRulesTest`)
 - [x] the explanation lists each factor value, weight used and contribution, and the contributions total M (SRS-69)
 - [x] rounding to one decimal happens only for display (assumption A1)
-- [ ] changing an evidence item from Inferred to Verified changes the score (phase 16)
+- [x] changing an evidence item from Inferred to Verified changes the score (phase 16: `ScoreJobsTest`)
+
+Added in phase 16 for the factor values (`FactorRulesTest`, `ProfileStrengthTest`, `ProjectFitIT`; decision 0012):
+
+- [x] S and T are the covered share; Partial and preferred items count half
+- [x] E averages the years and the qualifications; overlapping jobs count once, and years are never rounded up to enough
+- [x] degrees and certifications in the profile support qualifications; an expired certification does not, and a degree in progress is at most Partial
+- [x] P follows the best Verified project
+- [x] C compares role, location and work arrangement with the targets and names each mismatch (SRS-30)
 
 ```java
 class MatchScorerTest {
@@ -201,7 +209,7 @@ class MatchScorerTest {
 - [x] rejects weights totaling 1.10 and reports the actual total
 - [x] rejects a negative weight
 - [x] is immutable: changing weights produces a new value
-- [ ] (use case) saving valid weights rescores every analyzed job (phase 16)
+- [x] (use case) saving valid weights rescores every analyzed job (phase 16: `ScoreJobsTest`)
 
 ### 6.3 Deduplication (`domain.job.JobDeduplicator`)
 
@@ -428,20 +436,21 @@ Because a 3B model's output varies, run each with a fixed seed and temperature 0
 
 View models hold all logic, and their tests are plain JUnit tests. TestFX tests check only wiring and keyboard reach.
 
-- [ ] job list shows jobs ranked by score and applies score, location and deadline filters (SRS-33)
-- [ ] a job with a missing required qualification shows the marker in the list (SRS-32)
-- [ ] match details show factor values, weights and contributions (SRS-69)
+- [x] job list shows jobs ranked by score and applies score, location and deadline filters (SRS-33) (phase 16: `JobListViewTest`, `JobFilterTest`)
+- [x] a job with a missing required qualification shows the marker in the list and comes first in the match details (SRS-32) (phase 16: `JobListViewTest`)
+- [x] match details show factor values, weights and contributions (SRS-69) (phase 16: `JobListViewTest`, `MatchingFlowTest`)
+- [x] correcting a requirement, the years, the arrangement or the deadline rescores the job, and analyzing again asks first (SRS-24) (phase 16: `JobListViewTest`, `CorrectRequirementsTest`, `JobsViewModelTest`)
 - [ ] document review shows each claim beside its evidence and allows editing (SRS-40)
 - [ ] export button is disabled while any claim is flagged (SRS-39)
-- [ ] a task longer than 5 s shows progress, and the list still scrolls meanwhile (SRS-70, SRS-71)
+- [x] a task longer than 5 s shows progress and runs off the interface thread, so the list still scrolls (SRS-70, SRS-71) (phase 14: analysis in `JobsViewModelTest`; phase 16: scoring in `JobListViewTest`)
 - [x] knowledge base view lists, filters, adds, edits, confirms and deletes evidence, showing source and status on every row; delete asks first (SRS-1, SRS-8 to SRS-10) (phase 9: `EvidenceViewModelTest`)
 - [x] profile form adds, edits and removes employment, education and certifications, and saves target roles, locations and work arrangements (SRS-12, SRS-30) (phase 9: `ProfileViewModelTest`)
-- [ ] every main view and action is reachable with Tab, arrows and Enter (SRS-72) (phase 9: knowledge base and profile done in `KnowledgeBaseFlowTest`; phase 12: pasting a job and resolving a flag in `JobIntakeFlowTest`; the later views add theirs)
+- [ ] every main view and action is reachable with Tab, arrows and Enter (SRS-72) (phase 9: knowledge base and profile done in `KnowledgeBaseFlowTest`; phase 12: pasting a job and resolving a flag in `JobIntakeFlowTest`; phase 16: match details, corrections, filters and weights in `MatchingFlowTest`; the later views add theirs)
 - [x] pasting a job saves it, a repeat selects the existing job instead, and a possible duplicate shows "Not a duplicate" and "Merge" (SRS-13, SRS-18, SRS-19) (phase 12: `JobsViewModelTest`)
-- [ ] the weights form shows the running total and refuses to save unless it is 1.00 (SRS-29)
+- [x] the weights form shows the running total and refuses to save unless it is 1.00 (SRS-29) (phase 16: `WeightsViewModelTest`)
 - [x] the Ollama banner shows setup steps when the health check fails (SRS-3) (phase 8: `MainViewModelTest`, `AppFlowTest`)
 - [x] first run goes through setup with Ollama down, and a later run unlocks after refusing a wrong passphrase (SRS-57, SRS-58, V14) (phase 8: `AppFlowTest`)
-- [ ] `JobListPerfTest` (`slow`): 1,000 jobs render within 2 s (SRS-75)
+- [x] `JobListPerfTest` (`slow`): 1,000 jobs render within 2 s (SRS-75) (phase 16: 1.3 s)
 - [ ] `UnlockPerfTest` (`slow`): 1,000 jobs and 500 items unlock to a usable window within 10 s (SRS-77)
 
 ## 10. Acceptance test mapping
@@ -491,7 +500,7 @@ A coverage tool such as JaCoCo can report line and branch coverage for the four 
 
 ## 13. Open items that affect tests
 
-- The assumptions A1 to A12 in BDD.md section 14 fix expected values in tests. Changing one changes those tests.
+- The assumptions A1 to A13 in BDD.md section 14 fix expected values in tests. Changing one changes those tests.
 - SRS 4.3 asks whether embeddings come from Ollama or an in-process model. The `EmbeddingModel` port keeps tests independent of the answer. Only the `llm` tests and the match-strength thresholds (A6) change.
 - SRS 4.3 asks about Spring Boot. Constructor injection (section 3) works with or without it, so no test depends on the decision.
 - Build tool: Maven with JDK 25 (decision 0001). The tag groups in section 2 are Surefire groups, selected with the profiles listed in README.md.

@@ -4,15 +4,18 @@ import static jobassistant.testfixtures.EvidenceBuilder.anEvidence;
 import static jobassistant.testfixtures.JobBuilder.aJob;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.YearMonth;
 import java.util.List;
 import jobassistant.app.knowledge.ManageEvidence;
 import jobassistant.domain.evidence.EvidenceItem;
 import jobassistant.domain.evidence.EvidenceType;
+import jobassistant.domain.job.Job;
 import jobassistant.domain.job.JobRequirement;
 import jobassistant.domain.job.RequirementCategory;
 import jobassistant.domain.match.EvidenceMatch;
 import jobassistant.domain.match.MatchStrength;
 import jobassistant.domain.match.RequirementMatch;
+import jobassistant.domain.profile.CandidateProfile;
 import jobassistant.infra.index.InMemoryEvidenceIndex;
 import jobassistant.testfixtures.HashEmbeddingModel;
 import jobassistant.testfixtures.ImmediateTransactions;
@@ -33,8 +36,13 @@ class MatchEvidenceTest {
     private final ManageEvidence manage = new ManageEvidence(new ImmediateTransactions(), store);
     private final MatchEvidence matching = new MatchEvidence(new ImmediateTransactions(), store, index);
 
+    private List<RequirementMatch> match(Job job) {
+        return matching.matchAll(List.of(job), CandidateProfile.empty(), YearMonth.of(2027, 1)).getFirst()
+                .requirements();
+    }
+
     private RequirementMatch match(String technology) {
-        return matching.match(aJob().requirements(List.of(
+        return match(aJob().requirements(List.of(
                 JobRequirement.required(RequirementCategory.TECHNOLOGY, technology))).build()).getFirst();
     }
 
@@ -109,7 +117,7 @@ class MatchEvidenceTest {
     void missingRequired() {
         store.save(anEvidence().skill("AWS").build());
 
-        List<RequirementMatch> matches = matching.match(aJob().requirements(List.of(
+        List<RequirementMatch> matches = match(aJob().requirements(List.of(
                 JobRequirement.required(RequirementCategory.QUALIFICATION, "AWS Certified Developer"),
                 JobRequirement.preferred(RequirementCategory.QUALIFICATION, "CCNA"),
                 JobRequirement.required(RequirementCategory.TECHNOLOGY, "AWS"))).build());
@@ -120,7 +128,7 @@ class MatchEvidenceTest {
     @Test
     @DisplayName("matches come in the order of the job's requirements; a job without any has none")
     void order() {
-        assertThat(matching.match(aJob().build())).isEmpty();
+        assertThat(match(aJob().build())).isEmpty();
     }
 
     @Test

@@ -19,6 +19,7 @@ import jobassistant.app.port.Transactions;
 import jobassistant.app.port.UpgradeFailedException;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.port.Vaults;
+import jobassistant.domain.match.Weights;
 
 /**
  * Vaults in memory: a passphrase and stored settings, evidence, profile, targets, imported
@@ -73,6 +74,17 @@ public final class FakeVaults implements Vaults {
     private static final class InMemorySettings implements SettingsRepository {
 
         private OllamaEndpoint endpoint = OllamaEndpoint.defaults();
+        private Weights weights = Weights.defaults();
+
+        @Override
+        public synchronized Weights weights() {
+            return weights;
+        }
+
+        @Override
+        public synchronized void saveWeights(Weights newWeights) {
+            weights = newWeights;
+        }
 
         @Override
         public synchronized OllamaEndpoint ollamaEndpoint() {

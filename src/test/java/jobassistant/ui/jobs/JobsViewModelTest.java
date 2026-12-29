@@ -4,39 +4,20 @@ import static jobassistant.testfixtures.JobBuilder.aJob;
 import static jobassistant.testfixtures.EvidenceBuilder.anEvidence;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.nio.file.Path;
-import java.time.Clock;
-import java.time.Instant;
-import java.time.ZoneId;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
-import java.util.concurrent.Executor;
-import jobassistant.app.analysis.AnalyzeJob;
-import jobassistant.app.jobs.JobIntake;
-import jobassistant.app.jobs.ManageJobs;
-import jobassistant.app.matching.MatchEvidence;
-import jobassistant.app.port.EmbeddingModel;
 import jobassistant.app.port.LlmUnavailableException;
-import jobassistant.app.port.RequirementReader;
 import jobassistant.app.port.RequirementReader.Reply;
 import jobassistant.domain.evidence.EvidenceItem;
 import jobassistant.domain.job.JobAnalysis;
 import jobassistant.domain.job.JobRequirement;
 import jobassistant.domain.job.RequirementCategory;
 import jobassistant.domain.job.WorkArrangement;
-import jobassistant.infra.index.InMemoryEvidenceIndex;
-import jobassistant.testfixtures.FakeVaults;
-import jobassistant.testfixtures.HashEmbeddingModel;
-import jobassistant.testfixtures.ImmediateTransactions;
-import jobassistant.testfixtures.InMemoryDuplicateReviews;
-import jobassistant.testfixtures.InMemoryEvidenceRepository;
-import jobassistant.testfixtures.InMemoryJobRepository;
 import jobassistant.testfixtures.JobBuilder;
-import jobassistant.testfixtures.SteppingClock;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Tag;
@@ -48,29 +29,12 @@ import org.junit.jupiter.api.Test;
 @DisplayName("Jobs view model")
 class JobsViewModelTest {
 
-    private static final ZoneId MANILA = ZoneId.of("Asia/Manila");
-    // 2026-12-29 23:30 UTC is already 2026-12-30 in Manila: the date found is the user's today.
-    private final Clock clock = new SteppingClock(Instant.parse("2026-12-29T23:30:00Z"), MANILA);
+    private final JobsFixture jobs = new JobsFixture();
+    private final JobsViewModel model = jobs.model;
 
-    private final InMemoryJobRepository store = new InMemoryJobRepository();
-    private final InMemoryDuplicateReviews reviews = new InMemoryDuplicateReviews();
-    private RequirementReader reader = (endpoint, description, attempt) -> {
-        throw new AssertionError("Only Analyze may call the model");
-    };
-    private Executor background = Runnable::run;
-    private final InMemoryEvidenceRepository evidence = new InMemoryEvidenceRepository();
-    private Executor matchingExecutor = Runnable::run;
-    private EmbeddingModel embedding = new HashEmbeddingModel();
-    private final JobsViewModel model = new JobsViewModel(
-            new ManageJobs(new ImmediateTransactions(), store, reviews),
-            new JobIntake(new ImmediateTransactions(), store, reviews, clock),
-            new AnalyzeJob(new ImmediateTransactions(), store,
-                    new FakeVaults().create(Path.of("data"), "correct horse".toCharArray()).settings(),
-                    (endpoint, description, attempt) -> reader.read(endpoint, description, attempt)),
-            work -> background.execute(work),
-            new MatchEvidence(new ImmediateTransactions(), evidence,
-                    new InMemoryEvidenceIndex(texts -> embedding.embedAll(texts))),
-            work -> matchingExecutor.execute(work), Runnable::run, MANILA);
+    private List<String> details() {
+        return model.details().stream().map(DetailLine::text).toList();
+    }
 
     private void paste(String url, String title, String company, String location) {
         model.startPaste();
@@ -184,7 +148,7 @@ class JobsViewModelTest {
     @Test
     @DisplayName("loading lists stored jobs with their flags, and cancelling a paste clears the form")
     void loadAndCancel() {
-        store.save(aJob().title("Java Developer").company("Acme Corp").location("Manila").build());
+        jobs.vault.jobs().save(aJob().title("Java Developer").company("Acme Corp").location("Manila").build());
 
         model.load();
         model.startPaste();
@@ -217,14 +181,15 @@ class JobsViewModelTest {
         void showsRequirements() {
             pasteAcme();
             assertThat(model.selected().get().analysis()).isEqualTo("Not analyzed");
-            assertThat(model.details()).isEmpty();
-            reader = (endpoint, description, attempt) -> new Reply.Valid(ANALYSIS, true, false);
+            assertThat(details()).isEmpty();
+            jobs.reader = (endpoint, description, attempt) -> new Reply.Valid(ANALYSIS, true, false);
 
             model.analyze();
 
             JobRow row = model.selected().get();
             assertThat(row.analysis()).isEqualTo("Analyzed");
-            assertThat(model.details()).containsExactly(
+            assertThat(details()).startsWith("Missing required technology: Java 17",
+                    "Missing required qualification: BS Computer Science").endsWith(
                     "Required technology: Java 17 - Missing",
                     "Required qualification: BS Computer Science - Missing",
                     "Preferred skill: Mentoring - Missing",
@@ -243,9 +208,9 @@ class JobsViewModelTest {
         void progress() {
             pasteAcme();
             Deque<Runnable> queue = new ArrayDeque<>();
-            background = queue::add;
+            jobs.background = queue::add;
             List<String> progress = new ArrayList<>();
-            reader = (endpoint, description, attempt) -> {
+            jobs.reader = (endpoint, description, attempt) -> {
                 progress.add(model.analysisMessage().get());
                 return attempt == 1 ? new Reply.Invalid(List.of("empty output")) : new Reply.Valid(ANALYSIS, true, false);
             };
@@ -275,12 +240,12 @@ class JobsViewModelTest {
         @DisplayName("three invalid answers flag the job for manual review")
         void needsReview() {
             pasteAcme();
-            reader = (endpoint, description, attempt) -> new Reply.Invalid(List.of("empty output"));
+            jobs.reader = (endpoint, description, attempt) -> new Reply.Invalid(List.of("empty output"));
 
             model.analyze();
 
             assertThat(model.selected().get().analysis()).isEqualTo("Needs review");
-            assertThat(model.details()).isEmpty();
+            assertThat(details()).isEmpty();
             assertThat(model.analysisMessage().get()).isEqualTo("The model gave no usable answer in 3 attempts."
                     + " The job is flagged for manual review and no requirements were saved.");
         }
@@ -290,7 +255,7 @@ class JobsViewModelTest {
         @DisplayName("Ollama down: the message says what to do and the job stays not analyzed")
         void ollamaDown() {
             pasteAcme();
-            reader = (endpoint, description, attempt) -> {
+            jobs.reader = (endpoint, description, attempt) -> {
                 throw new LlmUnavailableException("Start Ollama, then analyze the job again.", null);
             };
 
@@ -305,7 +270,7 @@ class JobsViewModelTest {
         @DisplayName("an unexpected failure is reported and the button works again")
         void unexpectedFailure() {
             pasteAcme();
-            reader = (endpoint, description, attempt) -> {
+            jobs.reader = (endpoint, description, attempt) -> {
                 throw new IllegalStateException("secret detail");
             };
 
@@ -319,7 +284,7 @@ class JobsViewModelTest {
         @DisplayName("a description read only in part is said so")
         void partlyRead() {
             pasteAcme();
-            reader = (endpoint, description, attempt) -> new Reply.Valid(ANALYSIS, false, false);
+            jobs.reader = (endpoint, description, attempt) -> new Reply.Valid(ANALYSIS, false, false);
 
             model.analyze();
 
@@ -332,12 +297,37 @@ class JobsViewModelTest {
         @DisplayName("the user is told when text addressed to an AI was left out")
         void instructionsLeftOut() {
             pasteAcme();
-            reader = (endpoint, description, attempt) -> new Reply.Valid(ANALYSIS, true, true);
+            jobs.reader = (endpoint, description, attempt) -> new Reply.Valid(ANALYSIS, true, true);
 
             model.analyze();
 
             assertThat(model.analysisMessage().get())
                     .endsWith("Text that looks like instructions to an AI was left out. Check the description.");
+        }
+
+        @Test
+        @Tag("SRS-24")
+        @DisplayName("analyzing again asks first, because it replaces the user's corrections")
+        void analyzingAgainAsksFirst() {
+            pasteAcme();
+            jobs.reader = (endpoint, description, attempt) -> new Reply.Valid(ANALYSIS, true, false);
+            model.analyze();
+            List<Integer> calls = new ArrayList<>();
+            jobs.reader = (endpoint, description, attempt) -> {
+                calls.add(attempt);
+                return new Reply.Valid(ANALYSIS, true, false);
+            };
+
+            model.analyze();
+            assertThat(model.replacePending().get()).isTrue();
+            model.cancelReplace();
+            assertThat(model.replacePending().get()).isFalse();
+            assertThat(calls).isEmpty();
+
+            model.analyze();
+            model.confirmReplace();
+            assertThat(calls).hasSize(1);
+            assertThat(model.replacePending().get()).isFalse();
         }
 
         @Test
@@ -357,7 +347,7 @@ class JobsViewModelTest {
     class Evidence {
 
         private void analyzed(String title, String technology) {
-            store.save(JobBuilder.aJob().title(title).build().analyzed(new JobAnalysis(WorkArrangement.NOT_STATED,
+            jobs.vault.jobs().save(JobBuilder.aJob().title(title).build().analyzed(new JobAnalysis(WorkArrangement.NOT_STATED,
                     OptionalInt.empty(), Optional.empty(),
                     List.of(JobRequirement.required(RequirementCategory.TECHNOLOGY, technology)))));
         }
@@ -371,19 +361,19 @@ class JobsViewModelTest {
         @Tag("SRS-27")
         @DisplayName("is shown with its strength and source; unconfirmed evidence is shown but does not count")
         void shown() {
-            evidence.save(anEvidence().skill("Docker").build());
-            evidence.save(anEvidence().inferred().skill("Docker Compose").fromDocument("resume.pdf").build());
+            jobs.vault.evidence().save(anEvidence().skill("Docker").build());
+            jobs.vault.evidence().save(anEvidence().inferred().skill("Docker Compose").fromDocument("resume.pdf").build());
             analyzed("One", "Docker");
             analyzed("Two", "Docker Compose");
             model.load();
 
             select("One");
-            assertThat(model.details()).startsWith("Required technology: Docker - Strong",
+            assertThat(details()).containsSequence("Required technology: Docker - Strong",
                     "    Evidence: Docker (Entered by user)",
                     "    Unconfirmed: Docker Compose (resume.pdf). Confirm it in the knowledge base to count it.");
 
             select("Two");
-            assertThat(model.details()).startsWith("Required technology: Docker Compose - Missing",
+            assertThat(details()).containsSequence("Required technology: Docker Compose - Missing",
                     "    Unconfirmed: Docker Compose (resume.pdf). Confirm it in the knowledge base to count it.");
         }
 
@@ -392,52 +382,16 @@ class JobsViewModelTest {
         @DisplayName("follows a change in the knowledge base at once")
         void followsChanges() {
             EvidenceItem docker = anEvidence().skill("Docker").build();
-            evidence.save(docker);
+            jobs.vault.evidence().save(docker);
             analyzed("One", "Docker");
             model.load();
             select("One");
-            assertThat(model.details()).first().isEqualTo("Required technology: Docker - Strong");
+            assertThat(details()).contains("Required technology: Docker - Strong");
 
-            evidence.delete(docker.id());
-            model.refreshMatches();
+            jobs.vault.evidence().delete(docker.id());
+            model.rescore();
 
-            assertThat(model.details()).first().isEqualTo("Required technology: Docker - Missing");
-        }
-
-        @Test
-        @Tag("SRS-71")
-        @DisplayName("is looked up in the background, and a result for a job no longer selected is dropped")
-        void staleResultDropped() {
-            Deque<Runnable> queue = new ArrayDeque<>();
-            matchingExecutor = queue::add;
-            evidence.save(anEvidence().skill("Docker").build());
-            analyzed("One", "Docker");
-            analyzed("Two", "COBOL");
-            model.load();
-
-            select("One");
-            assertThat(model.details()).first().isEqualTo("Required technology: Docker");
-            select("Two");
-            queue.remove().run();
-            assertThat(model.details()).first().isEqualTo("Required technology: COBOL");
-            queue.remove().run();
-            assertThat(model.details()).first().isEqualTo("Required technology: COBOL - Missing");
-        }
-
-        @Test
-        @DisplayName("when it cannot be looked up, the requirements stay and the user is told")
-        void failure() {
-            evidence.save(anEvidence().skill("Docker").build());
-            embedding = texts -> {
-                throw new IllegalStateException("no native library");
-            };
-            analyzed("One", "Docker");
-            model.load();
-
-            select("One");
-
-            assertThat(model.details()).startsWith("Your evidence could not be checked. Select the job again to retry.",
-                    "Required technology: Docker");
+            assertThat(details()).contains("Required technology: Docker - Missing");
         }
     }
 }

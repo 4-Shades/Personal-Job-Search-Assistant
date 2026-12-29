@@ -14,6 +14,9 @@ public interface EvidenceIndex {
     /** Every item with the status, most similar to the text first. */
     List<Hit> search(String text, EvidenceStatus status);
 
+    /** Cosine similarity of two texts that need not be in the index. */
+    double similarity(String text, String other);
+
     int size();
 
     /** @param similarity cosine similarity, 1 for the same direction */
