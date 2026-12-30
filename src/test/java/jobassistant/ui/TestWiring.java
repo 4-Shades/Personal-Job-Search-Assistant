@@ -42,6 +42,7 @@ final class TestWiring {
                 new AnalysisAdapters((endpoint, description, attempt) -> {
                     throw new LlmUnavailableException("No model in this test", null);
                 }, new NoDraftWriter(), Set.of(), Runnable::run),
-                new MatchingAdapters(new HashEmbeddingModel(), Runnable::run));
+                new MatchingAdapters(new HashEmbeddingModel(), Runnable::run),
+                new AutomationAdapters((period, task) -> () -> { }, Runnable::run));
     }
 }

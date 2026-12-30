@@ -67,7 +67,7 @@ class DocumentsViewModelTest {
                 vault.profile(), Set.of(), clock);
         return new DocumentsViewModel(new GenerateDocuments(vault.transactions(), vault.jobs(), vault.settings(),
                 new MatchEvidence(vault.transactions(), vault.evidence(),
-                        new InMemoryEvidenceIndex(new HashEmbeddingModel())), manage, writer),
+                        new InMemoryEvidenceIndex(new HashEmbeddingModel())), manage, writer)::generate,
                 manage, new ExportDocument(manage, lines -> new byte[0]), selectedJob, background, Runnable::run,
                 Runnable::run, MANILA);
     }

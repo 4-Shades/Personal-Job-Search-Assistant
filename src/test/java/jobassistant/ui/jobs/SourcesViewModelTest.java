@@ -38,8 +38,8 @@ class SourcesViewModelTest {
             new ManageSources(new ImmediateTransactions(), repository),
             new DiscoverJobs(new ImmediateTransactions(), repository, List.of(new FakeJobSource(SourceKind.RSS)), http,
                     new JobIntake(new ImmediateTransactions(), jobs, new InMemoryDuplicateReviews(), clock), clock,
-                    new RecordingSleeper(clock)),
-            Runnable::run, Runnable::run, () -> refreshed.add("jobs"));
+                    new RecordingSleeper(clock))::run,
+            Runnable::run, Runnable::run, clock.getZone(), () -> refreshed.add("jobs"));
 
     private void addSource(String name, String url, boolean permitted) {
         model.name().set(name);

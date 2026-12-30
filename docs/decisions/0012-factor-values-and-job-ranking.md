@@ -25,6 +25,8 @@ Details:
 - **Location:** "Manila" matches "Makati, Metro Manila". A remote job matches the target "Remote".
 - **The limits for P** come from 9 synthetic roles and 7 synthetic projects. Projects for the role scored 0.72 to 0.82, projects for another field mostly 0.44 to 0.62, with one outlier of 0.68. `ProjectFitIT` checks a sample with the real model.
 
+- **A missing requirement lowers the score once** (decided by the product owner, 2026-12-30). The model often reads "AWS Certified Developer" as a skill, as the technology "AWS" and as a qualification. Of missing items with the same name, one counts: the qualification before the technology before the skill. A missing item inside the name of a longer missing one ("AWS") is not counted either, unless the job description mentions it elsewhere too. The item that counts is required if any of its readings was. The explanation says what was not counted again. Items the candidate has are counted as before.
+
 ## Other decisions
 
 | Topic | Decision |

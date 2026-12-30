@@ -92,7 +92,7 @@ class KeyboardReachFlowTest {
 
         TabPane tabs = robot.lookup("#mainTabs").queryAs(TabPane.class);
         assertThat(tabs.getTabs()).extracting(Tab::getText)
-                .containsExactly("Knowledge base", "Profile", "Jobs", "Documents", "Settings");
+                .containsExactly("Knowledge base", "Profile", "Jobs", "Documents", "Settings", "Automation");
         for (Tab tab : tabs.getTabs()) {
             robot.interact(() -> {
                 tabs.getSelectionModel().select(tab);

@@ -4,6 +4,8 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Objects;
 import java.util.concurrent.Executor;
+import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ObjectProperty;
@@ -17,7 +19,6 @@ import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import jobassistant.app.document.ExportDocument;
 import jobassistant.app.document.GenerateDocuments.Step;
-import jobassistant.app.document.GenerateDocuments;
 import jobassistant.app.document.GenerationOutcome;
 import jobassistant.app.document.ManageDocuments;
 import jobassistant.domain.document.DocumentVersion;
@@ -33,7 +34,7 @@ import jobassistant.ui.jobs.JobRow;
  */
 public final class DocumentsViewModel {
 
-    private final GenerateDocuments generate;
+    private final BiFunction<JobId, Consumer<Step>, GenerationOutcome> generate;
     private final ManageDocuments manage;
     private final ObservableValue<JobRow> job;
     private final Executor background;
@@ -53,7 +54,8 @@ public final class DocumentsViewModel {
      * @param background runs the model, one call at a time
      * @param files      writes exported files
      */
-    public DocumentsViewModel(GenerateDocuments generate, ManageDocuments manage, ExportDocument exporter,
+    public DocumentsViewModel(BiFunction<JobId, Consumer<Step>, GenerationOutcome> generate, ManageDocuments manage,
+            ExportDocument exporter,
             ObservableValue<JobRow> job, Executor background, Executor files, Executor fx, ZoneId zone) {
         this.generate = Objects.requireNonNull(generate, "generate");
         this.manage = Objects.requireNonNull(manage, "manage");
@@ -111,7 +113,7 @@ public final class DocumentsViewModel {
         generating.set(true);
         message.set("Waiting for the model...");
         Async.run(background, fx,
-                () -> generate.generate(id, step -> fx.execute(() -> message.set(describe(step, name(row))))),
+                () -> generate.apply(id, step -> fx.execute(() -> message.set(describe(step, name(row))))),
                 outcome -> {
                     generating.set(false);
                     message.set(describe(outcome));
@@ -127,6 +129,13 @@ public final class DocumentsViewModel {
     /** Checks the shown version again, after evidence or the profile changed. */
     public void refresh() {
         review.refresh();
+    }
+
+    /** Lists the versions again, after a run may have added some. The shown one stays. */
+    public void reload() {
+        if (shownJob != null && manage.versions(shownJob).size() != versions.size()) {
+            showVersions(selected.get() == null ? null : selected.get().version().id());
+        }
     }
 
     /** Saves changes the user made but did not save, before the vault is locked. */

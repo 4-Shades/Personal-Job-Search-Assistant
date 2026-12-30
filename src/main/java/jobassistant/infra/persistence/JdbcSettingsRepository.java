@@ -3,6 +3,7 @@ package jobassistant.infra.persistence;
 import java.net.URI;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -10,6 +11,8 @@ import jobassistant.app.port.OllamaEndpoint;
 import jobassistant.app.port.SettingsRepository;
 import jobassistant.domain.match.Factor;
 import jobassistant.domain.match.Weights;
+import jobassistant.domain.workflow.Schedule;
+import jobassistant.domain.workflow.Workflow;
 
 /** Settings as key and value rows in {@code app_setting}. */
 public final class JdbcSettingsRepository implements SettingsRepository {
@@ -58,6 +61,26 @@ public final class JdbcSettingsRepository implements SettingsRepository {
     public void saveWeights(Weights weights) {
         Objects.requireNonNull(weights, "weights");
         weights.asMap().forEach((factor, weight) -> put(weightKey(factor), Double.toString(weight)));
+    }
+
+    @Override
+    public Schedule schedule(Workflow workflow) {
+        String every = all().get(scheduleKey(workflow));
+        if (every == null) {
+            return Schedule.off();
+        }
+        // "on 360": switched on, every 360 minutes.
+        String[] parts = every.split(" ");
+        return new Schedule(parts[0].equals("on"), Duration.ofMinutes(Long.parseLong(parts[1])));
+    }
+
+    @Override
+    public void saveSchedule(Workflow workflow, Schedule schedule) {
+        put(scheduleKey(workflow), (schedule.enabled() ? "on " : "off ") + schedule.every().toMinutes());
+    }
+
+    private static String scheduleKey(Workflow workflow) {
+        return "schedule." + workflow.name();
     }
 
     private static String weightKey(Factor factor) {

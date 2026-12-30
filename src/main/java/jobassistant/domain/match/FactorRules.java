@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -14,6 +15,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import jobassistant.domain.job.Job;
@@ -32,6 +34,9 @@ import jobassistant.domain.profile.JobTargets;
  *   <li>S and T: the covered share of the skills and of the technologies. Strong covers fully,
  *       Partial half, and a preferred item weighs half as much as a required one. An item listed
  *       as both counts in T only.</li>
+ *   <li>A missing item that is only another way to read a missing qualification, technology or skill
+ *       lowers the score once, there: "AWS" where the job asks for "AWS Certified Developer" and
+ *       names AWS nowhere else.</li>
  *   <li>E: the average of the stated years and the qualifications.</li>
  *   <li>P: the fit of the best-matching Verified project.</li>
  *   <li>C: the average of role, location and work arrangement, for those both the job and the
@@ -43,7 +48,16 @@ public final class FactorRules {
     private static final double PREFERRED_WEIGHT = 0.5;
     private static final String NOT_STATED = "Excluded: not stated in job";
     private static final String NO_TARGETS = "Excluded: you have not set any targets in your profile";
+    private static final String COUNTED_ELSEWHERE = "Excluded: what it asks for is counted in another factor";
     private static final Set<String> SMALL_WORDS = Set.of("a", "an", "and", "at", "for", "in", "of", "or", "the", "to");
+
+    /** Qualifications before technologies before skills, and required before preferred. */
+    private static final Comparator<RequirementMatch> COUNTED_FIRST = Comparator
+            .comparing((RequirementMatch match) -> switch (match.requirement().category()) {
+                case QUALIFICATION -> 0;
+                case TECHNOLOGY -> 1;
+                case SKILL -> 2;
+            }).thenComparing(match -> !match.requirement().required());
 
     private final Map<Factor, List<String>> reasons = new EnumMap<>(Factor.class);
     private final FactorValues.Builder values = FactorValues.builder();
@@ -59,8 +73,9 @@ public final class FactorRules {
     public static FactorBreakdown evaluate(Job job, List<RequirementMatch> matches, List<ProjectFit> projects,
             CandidateProfile profile, JobTargets targets, YearMonth today) {
         FactorRules rules = new FactorRules();
-        rules.coverage(matches);
-        rules.experience(job, matches, profile, today);
+        Map<RequirementMatch, RequirementMatch> repeats = repeats(job, matches);
+        rules.coverage(matches, repeats);
+        rules.experience(job, matches, repeats, profile, today);
         rules.projects(job, projects);
         rules.career(job, targets);
         return new FactorBreakdown(rules.values.build(), rules.reasons);
@@ -89,33 +104,79 @@ public final class FactorRules {
         set(factor, OptionalDouble.empty(), List.of(why));
     }
 
-    private void coverage(List<RequirementMatch> matches) {
+    /** Each missing item that repeats another missing one, with the item that is counted instead. */
+    private static Map<RequirementMatch, RequirementMatch> repeats(Job job, List<RequirementMatch> matches) {
+        List<RequirementMatch> missing = matches.stream().filter(match -> match.strength() == MatchStrength.MISSING)
+                .distinct().toList();
+        Map<RequirementMatch, RequirementMatch> repeats = new HashMap<>();
+        for (RequirementMatch match : missing) {
+            String text = match.requirement().text();
+            List<RequirementMatch> wider = missing.stream().filter(other -> name(other).length() > name(match).length()
+                    && ExactName.in(text, other.requirement().text())).toList();
+            String rest = job.description();
+            for (RequirementMatch other : wider) {
+                rest = without(other.requirement().text(), rest);
+            }
+            if (!wider.isEmpty() && !ExactName.in(text, rest)) {
+                repeats.put(match, wider.stream().min(COUNTED_FIRST).orElseThrow());
+            } else {
+                missing.stream().filter(other -> name(other).equals(name(match))).min(COUNTED_FIRST)
+                        .filter(first -> !first.equals(match)).ifPresent(first -> repeats.put(match, first));
+            }
+        }
+        // "REST" is counted with "REST API design", not with "REST API", which is itself a repeat.
+        repeats.replaceAll((match, counted) -> {
+            RequirementMatch last = counted;
+            while (repeats.containsKey(last)) {
+                last = repeats.get(last);
+            }
+            return last;
+        });
+        return repeats;
+    }
+
+    private static String without(String name, String text) {
+        String words = Arrays.stream(name.strip().split("\\s+")).map(Pattern::quote).collect(Collectors.joining("\\s+"));
+        return Pattern.compile(words, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE).matcher(text).replaceAll(" ");
+    }
+
+    private void coverage(List<RequirementMatch> matches, Map<RequirementMatch, RequirementMatch> repeats) {
         List<RequirementMatch> skills = in(matches, RequirementCategory.SKILL);
         List<RequirementMatch> technologies = in(matches, RequirementCategory.TECHNOLOGY);
         Set<String> technologyNames = names(technologies);
         Set<String> requiredSkills = names(skills.stream().filter(match -> match.requirement().required()).toList());
         cover(Factor.SKILLS, skills.stream().filter(match -> !technologyNames.contains(name(match))).toList(),
-                Set.of());
-        cover(Factor.TECHNOLOGY, technologies, requiredSkills);
+                Set.of(), repeats);
+        cover(Factor.TECHNOLOGY, technologies, requiredSkills, repeats);
     }
 
     /** @param alsoRequired names that count as required although this category lists them as preferred */
-    private void cover(Factor factor, List<RequirementMatch> matches, Set<String> alsoRequired) {
+    private void cover(Factor factor, List<RequirementMatch> asked, Set<String> alsoRequired,
+            Map<RequirementMatch, RequirementMatch> repeats) {
+        List<RequirementMatch> matches = asked.stream().filter(match -> !repeats.containsKey(match)).toList();
         if (matches.isEmpty()) {
-            exclude(factor, NOT_STATED);
+            exclude(factor, asked.isEmpty() ? NOT_STATED : COUNTED_ELSEWHERE);
             return;
         }
+        Set<RequirementMatch> forRequired = repeats.entrySet().stream()
+                .filter(repeat -> repeat.getKey().requirement().required()).map(Map.Entry::getValue)
+                .collect(Collectors.toSet());
         double covered = 0;
         double total = 0;
         for (RequirementMatch match : matches) {
-            double weight = match.requirement().required() || alsoRequired.contains(name(match)) ? 1 : PREFERRED_WEIGHT;
+            double weight = match.requirement().required() || alsoRequired.contains(name(match))
+                    || forRequired.contains(match) ? 1 : PREFERRED_WEIGHT;
             covered += weight * credit(match);
             total += weight;
         }
-        set(factor, OptionalDouble.of(covered / total), List.of(count(matches)));
+        List<String> why = new ArrayList<>(List.of(count(matches)));
+        asked.stream().filter(repeats::containsKey).map(match -> "Not counted again: " + match.requirement().text()
+                + ", missing with " + repeats.get(match).requirement().text()).forEach(why::add);
+        set(factor, OptionalDouble.of(covered / total), why);
     }
 
-    private void experience(Job job, List<RequirementMatch> matches, CandidateProfile profile, YearMonth today) {
+    private void experience(Job job, List<RequirementMatch> matches, Map<RequirementMatch, RequirementMatch> repeats,
+            CandidateProfile profile, YearMonth today) {
         List<Double> parts = new ArrayList<>();
         List<String> why = new ArrayList<>();
         if (job.minimumYears().isPresent()) {
@@ -127,7 +188,8 @@ public final class FactorRules {
                     .divide(BigDecimal.valueOf(12), 1, RoundingMode.DOWN) + " of " + asked
                     + (asked == 1 ? " year" : " years") + " of employment");
         }
-        List<RequirementMatch> qualifications = in(matches, RequirementCategory.QUALIFICATION);
+        List<RequirementMatch> qualifications = in(matches, RequirementCategory.QUALIFICATION).stream()
+                .filter(match -> !repeats.containsKey(match)).toList();
         for (RequirementMatch match : qualifications) {
             parts.add(credit(match));
         }
@@ -254,6 +316,7 @@ public final class FactorRules {
     }
 
     private static String name(RequirementMatch match) {
-        return Objects.requireNonNull(match, "match").requirement().text().toLowerCase(Locale.ROOT);
+        return Objects.requireNonNull(match, "match").requirement().text().toLowerCase(Locale.ROOT)
+                .replaceAll("[\\s-]+", " ");
     }
 }

@@ -44,7 +44,7 @@ These are the replaceable parts named in SRS 1.3, plus the extra seams needed to
 | `EvidenceIndex` (done, phase 15) | `InMemoryEvidenceIndex` | The real one with `HashEmbeddingModel` | Index updates on edit and delete |
 | `DocumentExporter` | `DocxExporter`, `PdfExporter` | `CapturingExporter` | Export blocked on flagged claims |
 | `Clock` (date found, phase 12) | `Clock.systemDefaultZone()` | `Clock.fixed`, `SteppingClock` (one minute per read); `MutableClock` later | Date found in the user's zone; schedules, reminders, missed reminders |
-| `Notifier` | `TrayNotifier`, `EmailNotifier` | `RecordingNotifier` | Failure and reminder notifications |
+| `Notifier` (port done, phase 21) | A notice in the window (`AutomationViewModel`); `TrayNotifier`, `EmailNotifier` in phase 23 | A list of the failed runs in `WorkflowsFixture`; `RecordingNotifier` later | Failure and reminder notifications |
 | `VaultLock` | `FileChannelVaultLock` | `InMemoryVaultLock` | Single writer (V12) |
 | `BrowserLauncher` | `DesktopBrowserLauncher` | `RecordingBrowserLauncher` | Manual submission opens the page |
 | `SubmissionChannel` | Portal integrations (Phase 3) | `RecordingSubmissionChannel` | Approval gate (V4), no double submission |
@@ -105,9 +105,9 @@ Note on 1.11: approval and submission are Phase 2 features, but SRS-92 requires 
 
 | Slice | Requirements | First failing test |
 |---|---|---|
-| 2.1 Scheduler | 20, 60 | `SchedulerTest.runsDueTaskOnceAfterMissedIntervals` |
+| 2.1 Scheduler (done, phase 21) | 20, 60 | `SchedulerTest.runsDueTaskOnceAfterMissedIntervals` |
 | 2.2 Single writer and headless | 62, 63 | `HeadlessRunnerTest.skipsAndLeavesNoticeWhenLocked` |
-| 2.3 Workflow runs and retry | 64, 65 | `WorkflowRunTest.retryDoesNotResaveStoredJobs` |
+| 2.3 Workflow runs and retry (done, phase 21) | 64, 65 | `WorkflowRunTest.retryDoesNotResaveStoredJobs` |
 | 2.4 Packages and submission | 45–48, 50, 51 | `SubmitApplicationTest.refusesUnapprovedPackage` |
 | 2.5 Tracking | 52, 53 | `ApplicationStatusTest.historyKeepsEveryChangeWithDate` |
 | 2.6 Reminders | 54, 55, 6 | `ReminderServiceTest.showsRemindersMissedWhileClosed` |
@@ -165,6 +165,7 @@ Added in phase 16 for the factor values (`FactorRulesTest`, `ProfileStrengthTest
 - [x] E averages the years and the qualifications; overlapping jobs count once, and years are never rounded up to enough
 - [x] degrees and certifications in the profile support qualifications; an expired certification does not, and a degree in progress is at most Partial
 - [x] P follows the best Verified project
+- [x] a missing requirement read several times lowers the score once, unless the job asks for it apart (2026-12-30)
 - [x] C compares role, location and work arrangement with the targets and names each mismatch (SRS-30)
 
 ```java
@@ -352,7 +353,7 @@ All checked in phase 15 (`InMemoryEvidenceIndexTest`, `MatchEvidenceTest`, `Stre
 
 ### 6.8 Discovery (`app.discovery.DiscoverJobs`)
 
-All checked in phase 13 (`DiscoverJobsTest`, `ManageSourcesTest`; decision 0009). Storing runs (SRS-64) comes with the scheduler in phase 21; until then the run log is shown in the Jobs tab.
+All checked in phase 13 (`DiscoverJobsTest`, `ManageSourcesTest`; decision 0009). Runs are stored since phase 21.
 
 - [x] a source not marked permitted gets no request through `HttpGateway` (V6)
 - [x] a redirect to a login page stops that source and reports it, with no credentials sent (SRS-16)
@@ -367,13 +368,22 @@ All checked in phase 13 (`DiscoverJobsTest`, `ManageSourcesTest`; decision 0009)
 
 ### 6.9 Scheduler, single writer and runs (Phase 2)
 
-- [ ] a task due at 12:00 runs when the clock reaches 12:00 (SRS-20)
-- [ ] several missed intervals produce one run at start (assumption A7)
+- [x] a task due at 12:00 runs when the clock reaches 12:00 (SRS-20)
+- [x] several missed intervals produce one run at start (assumption A7)
 - [ ] a second process that cannot take the `VaultLock` writes nothing and records a skip notice (SRS-63)
 - [ ] the interface shows the skip notice on its next start or refresh
-- [ ] a run that fails records state Failed, time and error, and calls `Notifier` (SRS-64)
-- [ ] retrying a run that stored 5 of 8 jobs stores only the other 3 (SRS-65)
+- [x] a run that fails records state Failed, time and error, and calls `Notifier` (SRS-64)
+- [x] retrying a run that stored 5 of 8 jobs stores only the other 3 (SRS-65)
 - [ ] the headless flag starts no JavaFX toolkit and exits with code 0 (SRS-62)
+
+The checked items are from phase 21 (`SchedulerTest`, `ScheduleTest`, `WorkflowRunTest`; decision 0017); the others come with phase 22. Added:
+
+- [x] a failed run is not repeated before the next interval
+- [x] a run for one job does not put off the scheduled run
+- [x] retrying an analysis asks the model only about the jobs still waiting, and never replaces corrected requirements
+- [x] scheduled documents are written only for open jobs that score 70 or more and have none
+- [x] a run that was cut off is marked as failed at the next start, once
+- [x] ticks during a long run do not pile up, and nothing starts after the vault is locked (`AutomationViewModelTest`)
 
 ### 6.10 Reminders and tracking (Phase 2)
 
@@ -422,6 +432,8 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `PdfExporterIT` (P2) | PDF text extracted with PDFBox equals the DOCX text | 43 |
 | `RssJobSourceIT`, `CareerPageJobSourceIT` (done, phase 13) | Fixture RSS and Atom feeds and a career page with JobPosting data parse into listings; HTML becomes plain text without scripts; a feed with a DOCTYPE is refused | 4, 17 |
 | `JdbcSourceRepositoryIT` (done, phase 13) | The source list round-trips with permission and interval, in order, names unique without regard to case (migration V7) | 14 |
+| `JdbcWorkflowRunsIT` (done, phase 21) | Runs and schedules survive a restart; runs for one job do not count as the last run (migration V9) | 20, 64 |
+| `VaultLockedIT` (done, phase 21) | After locking, background work gets no connection and the vault file stays closed | 58, V11 |
 | `HtmlSanitizerIT` (done, phase 14) | Script tags, event attributes, `javascript:` links and trackers in a feed and a career page are gone from what is stored; a `javascript:` job URL is refused | 88 |
 | `BgeEmbeddingModelIT` (done, phase 15) | The in-process embedding model works, and loading it contacts nothing, checked in a separate process with a control | 31, 86, V8 |
 | `EvidenceIndexRebuildIT`, `MatchStrengthIT` (done, phase 15) | 500 items are back in the index after unlock with the same results; match strength with the real model overstates nothing | 31, 38, 78, V2 |
@@ -468,6 +480,7 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 - [x] pasting a job saves it, a repeat selects the existing job instead, and a possible duplicate shows "Not a duplicate" and "Merge" (SRS-13, SRS-18, SRS-19) (phase 12: `JobsViewModelTest`)
 - [x] the weights form shows the running total and refuses to save unless it is 1.00 (SRS-29) (phase 16: `WeightsViewModelTest`)
 - [x] the Ollama banner shows setup steps when the health check fails (SRS-3) (phase 8: `MainViewModelTest`, `AppFlowTest`)
+- [x] a scheduled run that fails shows a notice, and is retried from the run log by keyboard (SRS-64, SRS-65) (phase 21: `AutomationFlowTest`)
 - [x] first run goes through setup with Ollama down, and a later run unlocks after refusing a wrong passphrase (SRS-57, SRS-58, V14) (phase 8: `AppFlowTest`)
 - [x] `JobListPerfTest` (`slow`): 1,000 jobs render within 2 s (SRS-75) (phase 16: 1.3 s)
 - [x] `UnlockPerfTest` (`slow`): 1,000 jobs and 500 items unlock to a usable window within 10 s (SRS-77) (phase 20: 1.6 s)

@@ -11,6 +11,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import jobassistant.ui.FilePicker;
 import jobassistant.ui.SavePicker;
+import jobassistant.ui.automation.AutomationView;
 import jobassistant.ui.document.DocumentsView;
 import jobassistant.ui.github.GitHubViews;
 import jobassistant.ui.jobs.JobsView;
@@ -45,11 +46,13 @@ public final class MainView {
                 tab("profileTab", "Profile", new ProfileView(model.profile()).root()),
                 tab("jobsTab", "Jobs", new JobsView(model.jobs(), model.sources()).root()),
                 tab("documentsTab", "Documents", new DocumentsView(model.documents(), savePicker).root()),
-                tab("settingsTab", "Settings", scrolling(settings)));
+                tab("settingsTab", "Settings", scrolling(settings)),
+                tab("automationTab", "Automation", new AutomationView(model.automation()).root()));
         tabs.setId("mainTabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
-        root.setTop(banner);
+        root.setTop(new VBox(banner, AutomationView.notice(model.automation(),
+                () -> tabs.getSelectionModel().selectLast())));
         root.setCenter(tabs);
     }
 

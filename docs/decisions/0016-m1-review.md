@@ -1,6 +1,6 @@
 # 0016: M1 review
 
-- **Status:** Proposed (needs the product owner's sign-off)
+- **Status:** Accepted by the product owner, 2026-12-30: M1 is signed off, with the open items below
 - **Date:** 2026-12-30
 - **Phase:** 20 (end of milestone M1)
 - **Requirements:** SRS-70 to SRS-77, SRS-84, SRS-86 to SRS-88, SRS-91
@@ -56,5 +56,5 @@ Development computer, Windows 11, llama3.2:3b (digest `a80c4f17acd5`), one run e
 |---|---|---|
 | O1 | Rerun `ExtractionAccuracyLlmTest` with the 20 real labeled descriptions (`-Djobs.dir=...`) | Product owner provides them |
 | R1 | V8: capture the traffic with a network monitor during one real run | Product owner, before real use |
-| R2 | One missing certification was read as a skill, a technology and a qualification, so it lowers the score three times. Seen in the journey with the real model. A rule that counts such a requirement once is needed | Product owner decides; suggested before phase 21 |
+| R2 | One missing certification was read as a skill, a technology and a qualification, so it lowers the score three times. Seen in the journey with the real model. A rule that counts such a requirement once is needed | **Closed 2026-12-30:** the product owner decided that it counts once (decision 0012) |
 | R3 | SRS-91 was checked on Windows 11 only. Windows 10 is not tested | With the installer (phase 29, SRS-90) |

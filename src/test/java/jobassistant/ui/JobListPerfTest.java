@@ -74,7 +74,8 @@ class JobListPerfTest {
                     new AnalysisAdapters((endpoint, description, attempt) -> {
                         throw new AssertionError("Listing must not call the model");
                     }, new NoDraftWriter(), Set.of(), Runnable::run),
-                    new MatchingAdapters(new BgeEmbeddingModel(), scoring), Runnable::run, Platform::runLater);
+                    new MatchingAdapters(new BgeEmbeddingModel(), scoring),
+                    new AutomationAdapters((period, task) -> () -> { }, Runnable::run), Runnable::run, Platform::runLater);
             robot.interact(() -> {
                 stage.setScene(new Scene(new JobsView(model.jobs(), model.sources()).root(), 1200, 800));
                 stage.show();

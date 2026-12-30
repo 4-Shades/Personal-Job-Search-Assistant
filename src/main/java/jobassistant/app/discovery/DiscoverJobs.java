@@ -3,7 +3,6 @@ package jobassistant.app.discovery;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -71,11 +70,6 @@ public final class DiscoverJobs {
         this.clock = Objects.requireNonNull(clock, "clock");
         this.pacer = new SourcePacer(clock, Objects.requireNonNull(sleeper, "sleeper"));
         this.time = DateTimeFormatter.ofPattern("HH:mm:ss", Locale.ROOT).withZone(clock.getZone());
-    }
-
-    /** The time zone that reports use for times. */
-    public ZoneId zone() {
-        return clock.getZone();
     }
 
     public synchronized DiscoveryRun run() {

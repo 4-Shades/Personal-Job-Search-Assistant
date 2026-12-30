@@ -77,7 +77,7 @@ class UnlockPerfTest {
                 test.savePicker(), test.github(), test.clock(),
                 DiscoveryAdapters.standard(new RecordingHttpGateway(), duration -> { }),
                 new AnalysisAdapters(test.analysis().reader(), new NoDraftWriter(), java.util.Set.of(),
-                        production.analysis().executor()), production.matching());
+                        production.analysis().executor()), production.matching(), production.automation());
         robot.interact(() -> new JobAssistantApp().start(stage, wiring));
 
         long started = System.nanoTime();

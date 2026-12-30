@@ -96,6 +96,64 @@ class FactorRulesTest {
     }
 
     @Nested
+    @Tag("SRS-32")
+    @DisplayName("A missing requirement that was read several times")
+    class MissingOnce {
+
+        private static final JobRequirement SKILL = required(RequirementCategory.SKILL, "AWS Certified Developer");
+        private static final JobRequirement AWS = required(RequirementCategory.TECHNOLOGY, "AWS");
+        private static final JobRequirement CERTIFICATION =
+                required(RequirementCategory.QUALIFICATION, "AWS Certified Developer");
+
+        private FactorBreakdown found(String description, MatchStrength aws) {
+            return breakdown(aJob().description(description), List.of(match(SKILL, MatchStrength.MISSING),
+                    match(AWS, aws), match(required(RequirementCategory.TECHNOLOGY, "Java"), MatchStrength.STRONG),
+                    match(CERTIFICATION, MatchStrength.MISSING)));
+        }
+
+        @Test
+        @DisplayName("one missing certification lowers the score once, in E, and T says why AWS is not counted")
+        void once() {
+            FactorBreakdown found = found("- Java\n- AWS  Certified Developer", MatchStrength.MISSING);
+
+            assertThat(value(found, Factor.EXPERIENCE)).isZero();
+            assertThat(value(found, Factor.TECHNOLOGY)).isEqualTo(1.0);
+            assertThat(found.reasons(Factor.TECHNOLOGY)).containsExactly("1 strong, 0 partial, 0 missing",
+                    "Not counted again: AWS, missing with AWS Certified Developer");
+            assertThat(found.values().isStated(Factor.SKILLS)).isFalse();
+            assertThat(found.reasons(Factor.SKILLS))
+                    .containsExactly("Excluded: what it asks for is counted in another factor");
+        }
+
+        @Test
+        @DisplayName("AWS counts on its own when the job also asks for it apart from the certification")
+        void askedApart() {
+            FactorBreakdown found = found("- AWS Certified Developer\n- 2 years with AWS", MatchStrength.MISSING);
+
+            assertThat(value(found, Factor.TECHNOLOGY)).isEqualTo(0.5);
+        }
+
+        @Test
+        @DisplayName("what the candidate does have is counted as before")
+        void presentCounts() {
+            assertThat(value(found("AWS Certified Developer", MatchStrength.PARTIAL), Factor.TECHNOLOGY))
+                    .isEqualTo(0.75);
+        }
+
+        @Test
+        @DisplayName("a chain of readings counts once, and as required if one of them is")
+        void chain() {
+            FactorBreakdown found = breakdown(aJob().description("Must know REST API design. Teamwork."), List.of(
+                    match(required(RequirementCategory.SKILL, "REST"), MatchStrength.MISSING),
+                    match(required(RequirementCategory.SKILL, "REST API"), MatchStrength.MISSING),
+                    match(JobRequirement.preferred(RequirementCategory.SKILL, "REST API design"), MatchStrength.MISSING),
+                    match(required(RequirementCategory.SKILL, "Teamwork"), MatchStrength.STRONG)));
+
+            assertThat(value(found, Factor.SKILLS)).isEqualTo(0.5);
+        }
+    }
+
+    @Nested
     @DisplayName("Experience, education and certification")
     class Experience {
 

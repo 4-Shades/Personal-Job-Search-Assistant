@@ -20,7 +20,10 @@ import jobassistant.app.port.Transactions;
 import jobassistant.app.port.UpgradeFailedException;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.port.Vaults;
+import jobassistant.app.port.WorkflowRuns;
 import jobassistant.domain.match.Weights;
+import jobassistant.domain.workflow.Schedule;
+import jobassistant.domain.workflow.Workflow;
 
 /**
  * Vaults in memory: a passphrase and stored settings, evidence, profile, targets, imported
@@ -76,6 +79,17 @@ public final class FakeVaults implements Vaults {
 
         private OllamaEndpoint endpoint = OllamaEndpoint.defaults();
         private Weights weights = Weights.defaults();
+        private final Map<Workflow, Schedule> schedules = new HashMap<>();
+
+        @Override
+        public synchronized Schedule schedule(Workflow workflow) {
+            return schedules.getOrDefault(workflow, Schedule.off());
+        }
+
+        @Override
+        public synchronized void saveSchedule(Workflow workflow, Schedule schedule) {
+            schedules.put(workflow, schedule);
+        }
 
         @Override
         public synchronized Weights weights() {
@@ -110,6 +124,7 @@ public final class FakeVaults implements Vaults {
         final InMemoryDuplicateReviews duplicates = new InMemoryDuplicateReviews();
         final InMemoryDocumentVersions documentVersions = new InMemoryDocumentVersions();
         final InMemorySourceRepository sources = new InMemorySourceRepository();
+        final InMemoryWorkflowRuns workflowRuns = new InMemoryWorkflowRuns();
     }
 
     private record Session(Path dataFolder, Stores stores) implements VaultSession {
@@ -167,6 +182,11 @@ public final class FakeVaults implements Vaults {
         @Override
         public SourceRepository sources() {
             return stores.sources;
+        }
+
+        @Override
+        public WorkflowRuns workflowRuns() {
+            return stores.workflowRuns;
         }
 
         @Override

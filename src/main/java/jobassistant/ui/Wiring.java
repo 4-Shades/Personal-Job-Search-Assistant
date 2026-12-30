@@ -31,11 +31,12 @@ import jobassistant.infra.vault.VaultSettings;
  * @param discovery    the gateway, readers and waiting that job discovery uses
  * @param analysis     the model and the thread that job analysis and drafting use
  * @param matching     the embedding model and the thread that evidence matching uses
+ * @param automation   the timer and the thread that workflow runs use
  */
 public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, Executor background, Executor fx,
-        Path suggestedDataFolder, DocumentReader documentReader, FilePicker importPicker, SavePicker savePicker, GitHubClient github,
-        Clock clock, DiscoveryAdapters discovery, AnalysisAdapters analysis,
-        MatchingAdapters matching) {
+        Path suggestedDataFolder, DocumentReader documentReader, FilePicker importPicker, SavePicker savePicker,
+        GitHubClient github, Clock clock, DiscoveryAdapters discovery, AnalysisAdapters analysis,
+        MatchingAdapters matching, AutomationAdapters automation) {
 
     public Wiring {
         Objects.requireNonNull(config, "config");
@@ -52,36 +53,42 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
         Objects.requireNonNull(discovery, "discovery");
         Objects.requireNonNull(analysis, "analysis");
         Objects.requireNonNull(matching, "matching");
+        Objects.requireNonNull(automation, "automation");
     }
 
     public Wiring withImportPicker(FilePicker picker) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, picker,
-                savePicker, github, clock, discovery, analysis, matching);
+                savePicker, github, clock, discovery, analysis, matching, automation);
     }
 
     public Wiring withSavePicker(SavePicker picker) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                picker, github, clock, discovery, analysis, matching);
+                picker, github, clock, discovery, analysis, matching, automation);
     }
 
     public Wiring withGitHub(GitHubClient client) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                savePicker, client, clock, discovery, analysis, matching);
+                savePicker, client, clock, discovery, analysis, matching, automation);
     }
 
     public Wiring withClock(Clock newClock) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                savePicker, github, newClock, discovery, analysis, matching);
+                savePicker, github, newClock, discovery, analysis, matching, automation);
     }
 
     public Wiring withDiscovery(DiscoveryAdapters adapters) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                savePicker, github, clock, adapters, analysis, matching);
+                savePicker, github, clock, adapters, analysis, matching, automation);
     }
 
     public Wiring withAnalysis(AnalysisAdapters adapters) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                savePicker, github, clock, discovery, adapters, matching);
+                savePicker, github, clock, discovery, adapters, matching, automation);
+    }
+
+    public Wiring withAutomation(AutomationAdapters adapters) {
+        return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
+                savePicker, github, clock, discovery, analysis, matching, adapters);
     }
 
     public static Wiring production() {
@@ -104,6 +111,7 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
                 Clock.systemDefaultZone(),
                 DiscoveryAdapters.production(),
                 AnalysisAdapters.production(),
-                MatchingAdapters.production());
+                MatchingAdapters.production(),
+                AutomationAdapters.production());
     }
 }

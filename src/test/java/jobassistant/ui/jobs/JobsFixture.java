@@ -37,7 +37,7 @@ final class JobsFixture {
             new ManageJobs(vault.transactions(), vault.jobs(), vault.duplicates(), vault.documentVersions()),
             new JobIntake(vault.transactions(), vault.jobs(), vault.duplicates(), clock),
             new AnalyzeJob(vault.transactions(), vault.jobs(), vault.settings(),
-                    (endpoint, description, attempt) -> reader.read(endpoint, description, attempt)),
+                    (endpoint, description, attempt) -> reader.read(endpoint, description, attempt))::analyze,
             work -> background.execute(work),
             new ScoreJobs(vault.transactions(), vault.jobs(),
                     new MatchEvidence(vault.transactions(), vault.evidence(), new InMemoryEvidenceIndex(texts -> {

@@ -80,7 +80,7 @@ public final class ClaimValidator {
             "publish\\w*|publication\\w*",
             "patent\\w*",
             // Apart from the next group, so that "proficient" in the evidence does not support "expert".
-            "proficien\\w*",
+            "proficien\\w*|skilled",
             "expert\\w*|fluent\\w*|advanced|master(?:y|ed)|native|bilingual",
             "senior|principal",
             "architect\\w*",

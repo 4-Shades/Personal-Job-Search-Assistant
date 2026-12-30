@@ -16,6 +16,7 @@ import jobassistant.app.port.SourceRepository;
 import jobassistant.app.port.TargetsRepository;
 import jobassistant.app.port.Transactions;
 import jobassistant.app.port.VaultSession;
+import jobassistant.app.port.WorkflowRuns;
 import jobassistant.infra.persistence.JdbcCredentialStore;
 import jobassistant.infra.persistence.JdbcDocumentStore;
 import jobassistant.infra.persistence.JdbcDocumentVersions;
@@ -27,6 +28,7 @@ import jobassistant.infra.persistence.JdbcSettingsRepository;
 import jobassistant.infra.persistence.JdbcSourceRepository;
 import jobassistant.infra.persistence.JdbcTargetsRepository;
 import jobassistant.infra.persistence.JdbcTransactions;
+import jobassistant.infra.persistence.JdbcWorkflowRuns;
 
 /** An open {@link H2Vault} with its transactions and repositories. */
 final class H2VaultSession implements VaultSession {
@@ -44,6 +46,7 @@ final class H2VaultSession implements VaultSession {
     private final DocumentStore documents;
     private final DocumentVersions documentVersions;
     private final CredentialStore credentials;
+    private final WorkflowRuns workflowRuns;
 
     H2VaultSession(Path dataFolder, H2Vault vault) {
         this.dataFolder = Objects.requireNonNull(dataFolder, "dataFolder");
@@ -59,6 +62,7 @@ final class H2VaultSession implements VaultSession {
         this.documents = new JdbcDocumentStore(transactions, Clock.systemUTC());
         this.documentVersions = new JdbcDocumentVersions(transactions);
         this.credentials = new JdbcCredentialStore(transactions, Clock.systemUTC());
+        this.workflowRuns = new JdbcWorkflowRuns(transactions);
     }
 
     @Override
@@ -119,6 +123,11 @@ final class H2VaultSession implements VaultSession {
     @Override
     public CredentialStore credentials() {
         return credentials;
+    }
+
+    @Override
+    public WorkflowRuns workflowRuns() {
+        return workflowRuns;
     }
 
     @Override

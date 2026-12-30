@@ -21,15 +21,24 @@ import jobassistant.app.matching.MatchEvidence;
 import jobassistant.app.matching.ScoreJobs;
 import jobassistant.app.port.DocumentReader;
 import jobassistant.app.port.GitHubClient;
+import jobassistant.app.port.Notifier;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.setup.CheckOllama;
 import jobassistant.app.setup.ManageOllamaSettings;
+import jobassistant.app.workflow.ModelTurn;
+import jobassistant.app.workflow.RunRecorder;
+import jobassistant.app.workflow.Scheduler;
+import jobassistant.app.workflow.Workflows;
+import jobassistant.domain.workflow.Workflow;
+import jobassistant.domain.workflow.WorkflowRun;
 import jobassistant.infra.document.DocxExporter;
 import jobassistant.infra.index.InMemoryEvidenceIndex;
 import jobassistant.ui.AnalysisAdapters;
 import jobassistant.ui.Async;
+import jobassistant.ui.AutomationAdapters;
 import jobassistant.ui.DiscoveryAdapters;
 import jobassistant.ui.MatchingAdapters;
+import jobassistant.ui.automation.AutomationViewModel;
 import jobassistant.ui.document.DocumentsViewModel;
 import jobassistant.ui.github.GitHubImportViewModel;
 import jobassistant.ui.github.GitHubSettingsViewModel;
@@ -61,16 +70,18 @@ public final class MainViewModel {
     private final DocumentsViewModel documents;
     private final WeightsViewModel weights;
     private final SourcesViewModel sources;
+    private final AutomationViewModel automation;
 
     /**
      * @param clock     the time and the user's time zone, for the date a job is found
      * @param discovery the gateway, readers and waiting for job discovery
      * @param analysis  the model and the thread for job analysis and drafting
      * @param matching  the embedding model and the thread for evidence matching
+     * @param automate  the timer and the thread for workflow runs
      */
     public MainViewModel(VaultSession session, CheckOllama checkOllama, DocumentReader documentReader,
             GitHubClient github, Clock clock, DiscoveryAdapters discovery, AnalysisAdapters analysis,
-            MatchingAdapters matching, Executor background, Executor fx) {
+            MatchingAdapters matching, AutomationAdapters automate, Executor background, Executor fx) {
         this.session = Objects.requireNonNull(session, "session");
         ManageOllamaSettings settings = new ManageOllamaSettings(session, checkOllama);
         // Checking stores what was typed first, so the banner and later LLM requests use the same endpoint.
@@ -94,25 +105,54 @@ public final class MainViewModel {
                 new InMemoryEvidenceIndex(matching.model()));
         this.matchingExecutor = matching.executor();
         this.fx = fx;
-        this.jobs = new JobsViewModel(new ManageJobs(session.transactions(), session.jobs(), session.duplicates(),
-                session.documentVersions()),
-                intake, new AnalyzeJob(session.transactions(), session.jobs(), session.settings(), analysis.reader()),
-                analysis.executor(),
-                new ScoreJobs(session.transactions(), session.jobs(), matchEvidence, session.profile(),
-                        session.targets(), session.settings(), clock),
-                matching.executor(), fx, clock.getZone());
+        ScoreJobs scoring = new ScoreJobs(session.transactions(), session.jobs(), matchEvidence, session.profile(),
+                session.targets(), session.settings(), clock);
         ManageDocuments versions = new ManageDocuments(session.transactions(), session.documentVersions(),
                 session.jobs(), session.evidence(), session.profile(), analysis.technologies(), clock);
-        this.documents = new DocumentsViewModel(new GenerateDocuments(session.transactions(), session.jobs(),
-                session.settings(), matchEvidence, versions, analysis.writer()), versions,
+        RunRecorder recorder = new RunRecorder(session.transactions(), session.workflowRuns(), notifier(), clock);
+        Workflows workflows = new Workflows(recorder,
+                new DiscoverJobs(session.transactions(), session.sources(), discovery.readers(), discovery.http(), intake,
+                        clock, discovery.sleeper()),
+                new AnalyzeJob(session.transactions(), session.jobs(), session.settings(), analysis.reader()),
+                new GenerateDocuments(session.transactions(), session.jobs(), session.settings(), matchEvidence, versions,
+                        analysis.writer()),
+                scoring, session.transactions(), session.jobs(), session.documentVersions(),
+                new ModelTurn(analysis.executor()), clock);
+        this.jobs = new JobsViewModel(new ManageJobs(session.transactions(), session.jobs(), session.duplicates(),
+                session.documentVersions()), intake, workflows::analyze, analysis.executor(), scoring,
+                matching.executor(), fx, clock.getZone());
+        this.documents = new DocumentsViewModel(workflows::generate, versions,
                 new ExportDocument(versions, new DocxExporter()), jobs.selected(), analysis.executor(), background, fx,
                 clock.getZone());
         this.weights = new WeightsViewModel(new ManageWeights(session.transactions(), session.settings()),
                 this::rescoreJobs);
         this.sources = new SourcesViewModel(new ManageSources(session.transactions(), session.sources()),
-                new DiscoverJobs(session.transactions(), session.sources(), discovery.readers(), discovery.http(), intake,
-                        clock, discovery.sleeper()),
-                background, fx, jobs::reload);
+                workflows::discover, automate.executor(), fx, clock.getZone(), jobs::reload);
+        this.automation = new AutomationViewModel(new Scheduler(session.transactions(), session.settings(),
+                session.workflowRuns(), workflows, clock), workflows, recorder, automate.ticker(), automate.executor(),
+                fx, clock.getZone(), this::showResultsOf);
+    }
+
+    /** Runs are recorded only after the constructor, when {@link #automation} is there. */
+    private Notifier notifier() {
+        return new Notifier() {
+            @Override
+            public void runFailed(WorkflowRun run) {
+                automation.runFailed(run);
+            }
+
+            @Override
+            public void runRecorded(WorkflowRun run) {
+                automation.runRecorded(run);
+            }
+        };
+    }
+
+    private void showResultsOf(Workflow workflow) {
+        switch (workflow) {
+            case DISCOVERY, ANALYSIS -> jobs.reload();
+            case DOCUMENTS -> documents.reload();
+        }
     }
 
     /** Loads the views, rebuilds the evidence index (SRS-78) and checks Ollama at the stored address and model. */
@@ -128,6 +168,7 @@ public final class MainViewModel {
         weights.load();
         githubSettings.load();
         ollama.check();
+        automation.start();
     }
 
     /** The scores and the check of the shown document follow the evidence and profile as they are now (SRS-11, SRS-29). */
@@ -176,12 +217,17 @@ public final class MainViewModel {
         return sources;
     }
 
+    public AutomationViewModel automation() {
+        return automation;
+    }
+
     public String folderText() {
         return "Vault: " + session.dataFolder();
     }
 
     /** Saves document changes that are in no version yet, and locks the vault. */
     public void close() {
+        automation.close();
         try {
             documents.close();
         } finally {

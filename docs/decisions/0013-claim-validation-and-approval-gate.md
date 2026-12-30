@@ -20,7 +20,7 @@ A Verified link is not enough: a claim linked to "Built a REST API" could be edi
 | Employers, titles, dates | The profile or the linked evidence. If the claim names an employer, the title and dates must be of that job |
 | Numbers | The same number in the linked evidence. 1,200, 1.2k and "forty percent" are understood |
 | Names | Capitalized names and known technologies must be in the linked evidence or the profile |
-| Words that raise a claim | Leading, managing, awards, results, proficient, expert, senior, large scale: a word of the same group must be in the linked evidence |
+| Words that raise a claim | Leading, managing, awards, results, proficient or skilled, expert, senior, large scale: a word of the same group must be in the linked evidence |
 | Wording | At least half of the claim's other words are in the linked evidence, in any form |
 
 When in doubt a claim is flagged, because the user can fix a flag but not take back a false statement already sent.
@@ -38,7 +38,7 @@ When in doubt a claim is flagged, because the user can fix a flag but not take b
 
 After the last adjustment all 30 honest rewrites pass and 42 of 44 inflated ones are flagged (`ClaimSamplesTest`). The samples were written by the same hand as the rules, so phase 18 must measure real model output.
 
-**Changed 2026-12-30 by the product owner:** "proficient" is flagged unless the linked evidence says it, because evidence that names a skill does not say how good the candidate is at it. It had counted as honest. "Proficient" in the evidence does not support "expert". The samples now hold 30 honest rewrites, which all pass, and 48 inflated ones, of which 46 are flagged.
+**Changed 2026-12-30 by the product owner:** "proficient" and "skilled" are flagged unless the linked evidence uses one of them, because evidence that names a skill does not say how good the candidate is at it. They had counted as honest. "Proficient" in the evidence does not support "expert". The samples now hold 30 honest rewrites, which all pass, and 50 inflated ones, of which 48 are flagged.
 
 ### Known limits
 

@@ -58,7 +58,7 @@ class ClaimSamplesTest {
             4 | Supported customers with password resets and Windows 10 laptop setup at Acme Corp
             4 | IT support intern at Acme Corp who helped customers configure Windows 10 laptops
             7 | I am proficient in Java
-            5 | Skilled in Java programming
+            7 | Skilled in Java programming
             6 | Handled database backups and wrote SQL reports for the registrar's office
             6 | Maintained SQL reports and database backups
             0 | Implemented inventory tracking endpoints in Spring Boot, storing data in PostgreSQL
@@ -103,6 +103,8 @@ class ClaimSamplesTest {
             5 | Proficient in Java
             5 | I am proficient in Java programming
             5 | Java proficiency
+            5 | Skilled in Java programming
+            5 | Highly skilled Java programmer
             7 | Expert in Java
             5 | Senior Java developer
             5 | Java and Kubernetes

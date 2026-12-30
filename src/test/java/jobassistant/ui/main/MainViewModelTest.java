@@ -27,6 +27,7 @@ import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubDocumentReader;
 import jobassistant.testfixtures.StubOllamaHealth;
 import jobassistant.ui.AnalysisAdapters;
+import jobassistant.ui.AutomationAdapters;
 import jobassistant.ui.DiscoveryAdapters;
 import jobassistant.ui.MatchingAdapters;
 import jobassistant.ui.jobs.DetailLine;
@@ -53,6 +54,7 @@ class MainViewModelTest {
                 new AnalysisAdapters((endpoint, description, attempt) -> {
                     throw new AssertionError("Opening the window must not call the model");
                 }, new NoDraftWriter(), Set.of(), Runnable::run), new MatchingAdapters(embedding, Runnable::run),
+                new AutomationAdapters((period, task) -> () -> { }, Runnable::run),
                 Runnable::run, Runnable::run);
         model.start();
         return model;

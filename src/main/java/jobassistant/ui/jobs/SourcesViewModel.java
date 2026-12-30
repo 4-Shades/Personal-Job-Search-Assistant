@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.concurrent.Executor;
+import java.util.function.Supplier;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.StringBinding;
 import javafx.beans.property.BooleanProperty;
@@ -17,7 +18,6 @@ import javafx.beans.property.SimpleStringProperty;
 import javafx.beans.property.StringProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
-import jobassistant.app.discovery.DiscoverJobs;
 import jobassistant.app.discovery.DiscoveryRun;
 import jobassistant.app.discovery.ManageSources;
 import jobassistant.app.discovery.SourceReport;
@@ -25,13 +25,14 @@ import jobassistant.domain.UserEdit;
 import jobassistant.domain.source.SourceKind;
 
 /**
- * The job source list (SRS-14) and the manual "Run discovery now" action (phase 13; scheduling in
- * phase 21). Discovery runs in the background, since it waits between requests (SRS-71, SRS-83).
+ * The job source list (SRS-14) and the manual "Run discovery now" action, which is recorded in the
+ * run log. Discovery runs in the background, since it waits between requests (SRS-71, SRS-83).
  */
 public final class SourcesViewModel {
 
     private final ManageSources manage;
-    private final DiscoverJobs discover;
+    private final Supplier<DiscoveryRun> discover;
+    private final ZoneId zone;
     private final Executor background;
     private final Executor fx;
     private final Runnable jobsChanged;
@@ -49,13 +50,17 @@ public final class SourcesViewModel {
             () -> selected.get() != null && selected.get().entry().permitted() ? "Mark not permitted" : "Mark permitted",
             selected);
 
-    /** @param jobsChanged called on the interface thread after a run, to reload the job list */
-    public SourcesViewModel(ManageSources manage, DiscoverJobs discover, Executor background, Executor fx,
-            Runnable jobsChanged) {
+    /**
+     * @param discover    runs discovery and records the run
+     * @param jobsChanged called on the interface thread after a run, to reload the job list
+     */
+    public SourcesViewModel(ManageSources manage, Supplier<DiscoveryRun> discover, Executor background,
+            Executor fx, ZoneId zone, Runnable jobsChanged) {
         this.manage = Objects.requireNonNull(manage, "manage");
         this.discover = Objects.requireNonNull(discover, "discover");
         this.background = Objects.requireNonNull(background, "background");
         this.fx = Objects.requireNonNull(fx, "fx");
+        this.zone = Objects.requireNonNull(zone, "zone");
         this.jobsChanged = Objects.requireNonNull(jobsChanged, "jobsChanged");
     }
 
@@ -166,7 +171,7 @@ public final class SourcesViewModel {
         message.set("Discovery is running...");
         background.execute(() -> {
             try {
-                DiscoveryRun run = discover.run();
+                DiscoveryRun run = discover.get();
                 fx.execute(() -> finished(run));
             } catch (RuntimeException e) {
                 fx.execute(() -> {
@@ -180,7 +185,7 @@ public final class SourcesViewModel {
     private void finished(DiscoveryRun run) {
         List<String> lines = new ArrayList<>();
         DateTimeFormatter when = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT)
-                .withZone(zone());
+                .withZone(zone);
         int saved = run.saved();
         lines.add("Run at " + when.format(run.startedAt()) + ": "
                 + (saved == 0 ? "no new jobs" : saved + (saved == 1 ? " new job" : " new jobs")));
@@ -191,10 +196,6 @@ public final class SourcesViewModel {
         running.set(false);
         message.set("");
         jobsChanged.run();
-    }
-
-    private ZoneId zone() {
-        return discover.zone();
     }
 
     private void refresh() {

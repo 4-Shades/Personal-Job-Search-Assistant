@@ -1,6 +1,6 @@
 # 0015: Document review and DOCX export
 
-- **Status:** Proposed (needs the product owner's review)
+- **Status:** Accepted by the product owner, 2026-12-30
 - **Date:** 2026-12-30
 - **Phase:** 19
 - **Requirements:** SRS-37, SRS-39, SRS-40, SRS-41, SRS-42, SRS-44; V1

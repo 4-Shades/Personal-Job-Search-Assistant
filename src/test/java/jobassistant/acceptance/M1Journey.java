@@ -22,6 +22,7 @@ import jobassistant.testfixtures.ExtractionReplies;
 import jobassistant.testfixtures.ImportFixtures;
 import jobassistant.testfixtures.VaultFixture;
 import jobassistant.ui.AnalysisAdapters;
+import jobassistant.ui.AutomationAdapters;
 import jobassistant.ui.DiscoveryAdapters;
 import jobassistant.ui.MatchingAdapters;
 import jobassistant.ui.document.DocumentsViewModel;
@@ -96,7 +97,8 @@ public final class M1Journey {
                 Clock.systemDefaultZone(), DiscoveryAdapters.standard(JdkHttpGateway.withoutRedirects(), wait -> { }),
                 new AnalysisAdapters(new OllamaRequirementReader(), new OllamaDraftWriter(),
                         TechnologyDictionary.knownNames(), Runnable::run),
-                new MatchingAdapters(new BgeEmbeddingModel(), Runnable::run), Runnable::run, Runnable::run);
+                new MatchingAdapters(new BgeEmbeddingModel(), Runnable::run),
+                new AutomationAdapters((period, task) -> () -> { }, Runnable::run), Runnable::run, Runnable::run);
         try {
             app.ollama().address().set(ollama);
             app.start();

@@ -12,7 +12,9 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.IntConsumer;
 import java.util.stream.Collectors;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
@@ -57,7 +59,7 @@ public final class JobsViewModel {
 
     private final ManageJobs manage;
     private final JobIntake intake;
-    private final AnalyzeJob analyze;
+    private final BiFunction<JobId, IntConsumer, AnalysisOutcome> analyze;
     private final Executor background;
     private final ScoreJobs scorer;
     private final Executor scoringExecutor;
@@ -102,7 +104,8 @@ public final class JobsViewModel {
      * @param scoringExecutor runs the scoring, one at a time and in order
      * @param zone            the user's time zone, for the date found
      */
-    public JobsViewModel(ManageJobs manage, JobIntake intake, AnalyzeJob analyze, Executor background,
+    public JobsViewModel(ManageJobs manage, JobIntake intake,
+            BiFunction<JobId, IntConsumer, AnalysisOutcome> analyze, Executor background,
             ScoreJobs scorer, Executor scoringExecutor, Executor fx, ZoneId zone) {
         this.manage = Objects.requireNonNull(manage, "manage");
         this.intake = Objects.requireNonNull(intake, "intake");
@@ -326,7 +329,7 @@ public final class JobsViewModel {
         analyzing.set(true);
         analysisMessage.set("Analyzing " + label + "...");
         Async.run(background, fx,
-                () -> analyze.analyze(job.id(), attempt -> fx.execute(() -> showAttempt(label, attempt))),
+                () -> analyze.apply(job.id(), attempt -> fx.execute(() -> showAttempt(label, attempt))),
                 outcome -> finishAnalysis(describe(outcome)),
                 failure -> finishAnalysis("The analysis failed. The job was not changed."));
     }

@@ -42,14 +42,14 @@ public final class H2Vault implements AutoCloseable {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final DateTimeFormatter BACKUP_TIME = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
 
-    private final JdbcDataSource dataSource;
+    private final LockableDataSource dataSource;
     private final Connection keeper;
     private final String schemaVersion;
     private final Optional<Path> migrationBackup;
     private boolean closed;
 
     private H2Vault(JdbcDataSource dataSource, String schemaVersion, Optional<Path> migrationBackup) {
-        this.dataSource = dataSource;
+        this.dataSource = new LockableDataSource(dataSource);
         this.schemaVersion = schemaVersion;
         this.migrationBackup = migrationBackup;
         try {
@@ -154,6 +154,7 @@ public final class H2Vault implements AutoCloseable {
             return;
         }
         closed = true;
+        dataSource.lock();
         try (keeper; Statement statement = keeper.createStatement()) {
             statement.execute("SHUTDOWN");
         } catch (SQLException e) {
