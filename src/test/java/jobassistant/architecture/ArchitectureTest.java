@@ -86,6 +86,14 @@ class ArchitectureTest {
                     "jobassistant.domain..")
             .because("text planted in a job description must not be able to approve, submit or start anything");
 
+    /** SRS-25, V5: drafting can match evidence and save versions, but not approve, submit or change evidence. */
+    static final ArchRule DRAFTING_REACHES_NO_OTHER_USE_CASE = classes()
+            .that().resideInAPackage("jobassistant.app.document..")
+            .should().onlyDependOnClassesThat()
+            .resideInAnyPackage("java..", "jobassistant.app.document..", "jobassistant.app.matching..",
+                    "jobassistant.app.port..", "jobassistant.domain..")
+            .because("what the model writes can only become a draft");
+
     /** SRS-88: fetched content is shown in plain text controls, never rendered as HTML. */
     static final ArchRule NO_HTML_RENDERING = noClasses()
             .that().resideInAPackage("jobassistant..")
@@ -147,9 +155,10 @@ class ArchitectureTest {
         @Test
         @Tag("SRS-25")
         @Tag("V5")
-        @DisplayName("job analysis cannot reach another use case")
+        @DisplayName("job analysis and drafting cannot reach another use case")
         void analysisReachesNoOtherUseCase() {
             ANALYSIS_REACHES_NO_OTHER_USE_CASE.check(production);
+            DRAFTING_REACHES_NO_OTHER_USE_CASE.check(production);
         }
 
         @Test

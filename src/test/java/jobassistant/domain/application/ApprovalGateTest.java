@@ -14,7 +14,8 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import jobassistant.domain.application.PackagedDocument.Kind;
+import jobassistant.domain.document.DocumentKind;
+import jobassistant.domain.document.DocumentVersionId;
 import jobassistant.domain.job.JobId;
 import jobassistant.testfixtures.UserApprovalFixture;
 import org.junit.jupiter.api.DisplayName;
@@ -100,8 +101,8 @@ class ApprovalGateTest {
         void document_() {
             approve(prepared);
 
-            assertThat(gate.isApproved(prepared.withDocument(document(Kind.RESUME, "Other text")))).isFalse();
-            assertThat(gate.isApproved(prepared.withDocument(document(Kind.RESUME, "Synthetic resume")))).isFalse();
+            assertThat(gate.isApproved(prepared.withDocument(document(DocumentKind.RESUME, "Other text")))).isFalse();
+            assertThat(gate.isApproved(prepared.withDocument(document(DocumentKind.RESUME, "Synthetic resume")))).isFalse();
         }
 
         @Test
@@ -135,7 +136,7 @@ class ApprovalGateTest {
         @DisplayName("the bytes cannot be changed behind the approval")
         void bytesAreCopied() {
             byte[] bytes = {1, 2, 3};
-            PackagedDocument resume = new PackagedDocument(Kind.RESUME, DocumentVersionId.random(), bytes);
+            PackagedDocument resume = new PackagedDocument(DocumentKind.RESUME, DocumentVersionId.random(), bytes);
             ApplicationPackage application = prepared.withDocument(resume);
             approve(application);
 
@@ -162,7 +163,7 @@ class ApprovalGateTest {
     @DisplayName("a package holds at most one document of each kind")
     void oneOfEachKind() {
         assertThatIllegalArgumentException().isThrownBy(() -> ApplicationPackage.prepare(PackageId.random(),
-                JobId.random(), Optional.empty(), List.of(document(Kind.RESUME, "a"), document(Kind.RESUME, "b")),
+                JobId.random(), Optional.empty(), List.of(document(DocumentKind.RESUME, "a"), document(DocumentKind.RESUME, "b")),
                 Map.of()));
     }
 

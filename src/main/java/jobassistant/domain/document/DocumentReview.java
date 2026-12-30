@@ -58,6 +58,14 @@ public final class DocumentReview {
         return new DocumentReview(List.copyOf(fields), List.of(), facts, checker).with(claims, facts);
     }
 
+    /**
+     * Checks a saved document. The profile may have changed since: a field it no longer holds is
+     * kept, but blocks export.
+     */
+    static DocumentReview reopen(List<? extends StructuredField> fields, List<Claim> claims, ClaimFacts facts) {
+        return new DocumentReview(List.copyOf(fields), List.of(), facts, new ClaimValidator()::check).with(claims, facts);
+    }
+
     /** The fields copied from the profile. They are never rewritten, so they are not claims. */
     public List<StructuredField> fields() {
         return fields;
@@ -121,7 +129,8 @@ public final class DocumentReview {
         }
     }
 
-    private List<StructuredField> missingFields() {
+    /** Fields the profile no longer holds as written. */
+    public List<StructuredField> missingFields() {
         return fields.stream().filter(field -> !facts.profile().contains(field)).toList();
     }
 

@@ -8,6 +8,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Consumer;
+import jobassistant.app.port.DocumentVersions;
 import jobassistant.app.port.DuplicateReviews;
 import jobassistant.app.port.JobRepository;
 import jobassistant.app.port.Transactions;
@@ -32,12 +33,15 @@ public final class ManageJobs {
     private final Transactions transactions;
     private final JobRepository jobs;
     private final DuplicateReviews reviews;
+    private final DocumentVersions documents;
     private final JobDeduplicator deduplicator = new JobDeduplicator();
 
-    public ManageJobs(Transactions transactions, JobRepository jobs, DuplicateReviews reviews) {
+    public ManageJobs(Transactions transactions, JobRepository jobs, DuplicateReviews reviews,
+            DocumentVersions documents) {
         this.transactions = Objects.requireNonNull(transactions, "transactions");
         this.jobs = Objects.requireNonNull(jobs, "jobs");
         this.reviews = Objects.requireNonNull(reviews, "reviews");
+        this.documents = Objects.requireNonNull(documents, "documents");
     }
 
     /** Every job, in the order found. */
@@ -79,6 +83,7 @@ public final class ManageJobs {
             List<MergedIdentity> earlier = reviews.mergedIdentities().stream()
                     .filter(identity -> identity.keptJob().equals(duplicate)).toList();
             Job filled = kept.filledFrom(mergedAway);
+            documents.moveAll(duplicate, into);
             // Delete first: the kept job may take over the merged job's URL, which must stay unique.
             jobs.delete(duplicate);
             jobs.save(filled);

@@ -26,6 +26,9 @@ public interface VaultSession extends AutoCloseable {
 
     DocumentStore documents();
 
+    /** Generated resumes and cover letters; {@link #documents} holds imported files. */
+    DocumentVersions documentVersions();
+
     CredentialStore credentials();
 
     /** The copy taken before a schema upgrade during this unlock, if one ran (SRS-80). */

@@ -1,18 +1,11 @@
 package jobassistant.infra.llm;
 
-import dev.langchain4j.exception.LangChain4jException;
-import dev.langchain4j.exception.ModelNotFoundException;
-import dev.langchain4j.exception.TimeoutException;
 import dev.langchain4j.model.chat.ChatModel;
 import dev.langchain4j.model.ollama.OllamaChatModel;
-import java.io.IOException;
-import java.net.ConnectException;
-import java.net.http.HttpTimeoutException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Function;
-import jobassistant.app.port.LlmUnavailableException;
 import jobassistant.app.port.OllamaEndpoint;
 import jobassistant.app.port.RequirementReader;
 import jobassistant.domain.job.JobAnalysis;
@@ -67,17 +60,9 @@ public final class OllamaRequirementReader implements RequirementReader {
         PlantedInstructions.Result cleaned = PlantedInstructions.remove(description);
         boolean whole = cleaned.text().length() <= MAX_DESCRIPTION;
         String text = whole ? cleaned.text() : beginning(cleaned.text());
-        ExtractionAttempt result;
-        try {
-            result = new RequirementExtractor(models.apply(OllamaSettings.from(endpoint)), prompt)
-                    .extract(text, attempt);
-        } catch (RuntimeException e) {
-            // LangChain4j wraps a refused connection in a plain RuntimeException, not its own type.
-            if (e instanceof LangChain4jException || hasCause(e, IOException.class)) {
-                throw unavailable(endpoint, e);
-            }
-            throw e;
-        }
+        ExtractionAttempt result = OllamaFailures.translate(endpoint, "analyze the job again",
+                () -> new RequirementExtractor(models.apply(OllamaSettings.from(endpoint)), prompt)
+                        .extract(text, attempt));
         if (result.requirements().isEmpty()) {
             return new Reply.Invalid(result.problems());
         }
@@ -111,31 +96,5 @@ public final class OllamaRequirementReader implements RequirementReader {
             List<String> preferred) {
         required.forEach(text -> all.add(JobRequirement.required(category, text)));
         preferred.forEach(text -> all.add(JobRequirement.preferred(category, text)));
-    }
-
-    private static LlmUnavailableException unavailable(OllamaEndpoint endpoint, RuntimeException failure) {
-        if (failure instanceof ModelNotFoundException) {
-            return new LlmUnavailableException("The model " + endpoint.model()
-                    + " is not installed. Run this command: ollama pull " + endpoint.model(), failure);
-        }
-        if (hasCause(failure, ConnectException.class)) {
-            return new LlmUnavailableException("Ollama did not answer at " + endpoint.address()
-                    + ". Start Ollama, then analyze the job again.", failure);
-        }
-        if (failure instanceof TimeoutException || hasCause(failure, HttpTimeoutException.class)) {
-            return new LlmUnavailableException("The model " + endpoint.model()
-                    + " did not finish in time. Try again, or choose a smaller model in Settings.", failure);
-        }
-        return new LlmUnavailableException("Ollama reported an error for the model " + endpoint.model()
-                + ". Check Ollama, then analyze the job again.", failure);
-    }
-
-    private static boolean hasCause(Throwable failure, Class<? extends Throwable> type) {
-        for (Throwable t = failure; t != null; t = t.getCause()) {
-            if (type.isInstance(t)) {
-                return true;
-            }
-        }
-        return false;
     }
 }

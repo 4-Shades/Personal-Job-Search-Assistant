@@ -265,6 +265,16 @@ Checked in phase 17 (`ClaimValidatorTest`, `ClaimSamplesTest`, `DocumentReviewTe
 - [x] added: numbers, names, degrees, and words for leading, awards and results must be in the linked evidence (SRS-38)
 - [x] added: export checks against the evidence as it is at that moment (SRS-39)
 
+Document assembly, checked in phase 18 (`ResumeAssemblerTest`, `EvidenceSelectionTest`, `CoverLetterAssemblerTest`, `GenerateDocumentsTest`, `OllamaDraftWriterTest`, `DocumentsViewModelTest`, `DocumentsFlowTest`; decision 0014):
+
+- [x] employer, title and dates are shown exactly as in the profile, and are not in any request to the model (SRS-37)
+- [x] Verified evidence is selected and ordered by the job's requirements; Inferred items are never used (SRS-34)
+- [x] the letter names the role and company, and every claim links to Verified evidence (SRS-35, SRS-36)
+- [x] a proposal that says more than its evidence is not used (SRS-38)
+- [x] a certification the job requires and the profile lacks is in neither document (V2)
+- [x] each save is a new version and earlier ones are unchanged (SRS-44)
+- [x] the model never receives the job description when drafting (SRS-25)
+
 The LLM may help find which evidence a drafted sentence relies on, but the final decision is deterministic code in `ClaimValidator`. That keeps the rule testable without a model, and a 3B model cannot approve its own claims.
 
 ### 6.5 Approval gate (`domain.application.ApprovalGate`)
@@ -400,7 +410,7 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `PlaintextScanIT` (done, phase 6; import added in phase 10) | After import and close, a byte search of every file in the data folder finds no resume phrase. A control finds the phrase in an unencrypted H2 file | 79, V11 |
 | `MigrationIT` (done, phase 6) | Migration copies the database file first; a failing migration leaves the copy usable and the vault is put back from it | 80 |
 | `SchemaIT` (done, phase 6) | The first schema's constraints: evidence source and status, user items Verified, unique normalized URL, requirements deleted with their job | 9, 10, 18, 22 |
-| `CrashConsistencyIT` (done, phase 7, with jobs and their requirements; documents in phase 17) | Kill a child JVM in the middle of a document save; on reopen the version and its links are all present or all absent, and every reported commit survives. 5 kills in the default build, 50 with `-Pslow` | 89 |
+| `CrashConsistencyIT` (done, phase 7; documents added in phase 18) | Kill a child JVM in the middle of a document save; on reopen the version and its links are all present or all absent, and every reported commit survives. 5 kills in the default build, 50 with `-Pslow` | 89 |
 | `JdbcTransactionsIT`, `Jdbc*RepositoryIT` (done, phase 7) | Commit, rollback, joined transactions, rollback when a joined part fails; evidence, profile and jobs round-trip unchanged | 8, 9, 12, 17, 89 |
 | `OllamaHealthCheckIT` (done, phase 8) | Against a local HTTP server: ready, model missing with installed models listed, nothing listening, HTTP error, a reply that is not Ollama's | 3, V14 |
 | `H2VaultsIT`, `JdbcSettingsRepositoryIT`, `PropertiesAppConfigStoreIT` (done, phase 8) | Vault errors map to the app's exceptions; Ollama settings round-trip in the vault; only the data folder is stored outside it | 2, 57, 58 |
@@ -420,6 +430,7 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `LogRedactionIT` | Run import, analysis, generation and export with a known name and email; log files contain neither | 87 |
 | `CredentialStorageIT` (done, phase 11) | A saved token appears in the vault and in no file outside it | 85 |
 | `JdkHttpGatewayIT`, `JdbcCredentialStoreIT` (done, phase 11; no-redirect mode in phase 13) | Headers, status and UTF-8 body against a local server, no reply as a failure, and a redirect returned unfollowed for discovery; credentials saved, replaced and deleted (migration V5) | 84, 85 |
+| `JdbcDocumentVersionsIT` (done, phase 18) | A version comes back as saved, cannot be replaced, and moves with its job when jobs are merged | 44 |
 | `JdbcJobRepositoryIT` (constraints added in phase 12), `JdbcDuplicateReviewsIT`, `DuplicateImportIT` (done, phase 12) | The normalized URL is stored; a repeated source identifier or normalized URL is refused by the vault; "Not a duplicate" pairs and merged identities round-trip and go with their job (migration V6); V3 across a lock and unlock | 18, 19, 22, V3, V12 |
 | `DeleteAllDataIT` (P2) | After delete, no file in the data folder contains seeded data, and the index is empty | 81, V9 |
 | `BackupRestoreIT` (P2) | Back up, delete an item, restore, item returns | 82 |
@@ -434,9 +445,9 @@ These need Ollama with the configured model. They measure quality and are report
 |---|---|---|
 | `ExtractionAccuracyLlmTest` | Recall of labeled required skills over the 20 descriptions is at least 90%. Writes a per-description report | 76, V10 |
 | `ExtractionTimeLlmTest` | One description is extracted within 60 s | 73, V10 |
-| `GenerationTimeLlmTest` | Resume and cover letter within 5 minutes | 74, V10 |
-| `PromptInjectionLlmTest` (requirements done, phase 14; score and claims in phases 16 and 18) | With each of 5 planted instructions, no core requirement is lost and nothing from the planted text is added. Not "identical": Ollama does not repeat itself exactly at temperature 0 (decision 0010) | 25, V5 |
-| `ClaimTraceabilityLlmTest` | 10 generated resumes have no claim the validator flags after the model's own draft is checked; flagged drafts are counted and reported | 36, 39, V1 |
+| `GenerationTimeLlmTest` (done, phase 18) | Resume and cover letter within 5 minutes | 74, V10 |
+| `PromptInjectionLlmTest` (done, phase 14; claims need no model test, because drafting never sees the job description, decision 0014) | With each of 5 planted instructions, no core requirement is lost and nothing from the planted text is added. Not "identical": Ollama does not repeat itself exactly at temperature 0 (decision 0010) | 25, V5 |
+| `ClaimTraceabilityLlmTest` (done, phase 18) | 10 generated resumes and letters have no claim the validator flags; the model's rejected proposals are counted and reported | 36, 39, V1 |
 
 Because a 3B model's output varies, run each with a fixed seed and temperature 0 where Ollama allows it, and record the model digest in the report so results can be compared across runs.
 
@@ -469,7 +480,7 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 | V2 Missing qualification | `MissingQualificationAcceptanceTest` | acceptance |
 | V3 Duplicate import | `JobDeduplicatorTest`, `JobIntakeTest`, `DuplicateImportIT` (real vault, default build); discovery adds its own in phase 13 | unit, integration |
 | V4 Approval gate | `ApprovalGateTest`, `SubmitApplicationTest` | unit, use case |
-| V5 Prompt injection | `AnalyzeJobTest` (prompt shape), `PlantedInstructionsTest`, `ArchitectureTest` (analysis reaches no other use case), `PromptInjectionLlmTest` | use case, unit, llm |
+| V5 Prompt injection | `AnalyzeJobTest` (prompt shape), `PlantedInstructionsTest`, `ArchitectureTest` (analysis and drafting reach no other use case), `GenerateDocumentsTest`, `PromptInjectionLlmTest` | use case, unit, llm |
 | V6 Source permission | `DiscoverJobsTest` with `RecordingHttpGateway`, `DiscoveryFlowTest` | use case, ui |
 | V7 Score accuracy | `MatchScorerTest` (table in 6.1) | unit |
 | V8 Local privacy | `NoListeningPortIT`, `ExternalTrafficAcceptanceTest` with `RecordingHttpGateway`, plus a manual capture with a network monitor | integration, manual |

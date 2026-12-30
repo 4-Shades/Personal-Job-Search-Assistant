@@ -1,4 +1,4 @@
-package jobassistant.domain.application;
+package jobassistant.domain.document;
 
 import java.util.Objects;
 import java.util.UUID;

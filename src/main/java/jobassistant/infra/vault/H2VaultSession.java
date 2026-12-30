@@ -6,6 +6,7 @@ import java.util.Objects;
 import java.util.Optional;
 import jobassistant.app.port.CredentialStore;
 import jobassistant.app.port.DocumentStore;
+import jobassistant.app.port.DocumentVersions;
 import jobassistant.app.port.DuplicateReviews;
 import jobassistant.app.port.EvidenceRepository;
 import jobassistant.app.port.JobRepository;
@@ -17,6 +18,7 @@ import jobassistant.app.port.Transactions;
 import jobassistant.app.port.VaultSession;
 import jobassistant.infra.persistence.JdbcCredentialStore;
 import jobassistant.infra.persistence.JdbcDocumentStore;
+import jobassistant.infra.persistence.JdbcDocumentVersions;
 import jobassistant.infra.persistence.JdbcDuplicateReviews;
 import jobassistant.infra.persistence.JdbcEvidenceRepository;
 import jobassistant.infra.persistence.JdbcJobRepository;
@@ -40,6 +42,7 @@ final class H2VaultSession implements VaultSession {
     private final SourceRepository sources;
     private final TargetsRepository targets;
     private final DocumentStore documents;
+    private final DocumentVersions documentVersions;
     private final CredentialStore credentials;
 
     H2VaultSession(Path dataFolder, H2Vault vault) {
@@ -54,6 +57,7 @@ final class H2VaultSession implements VaultSession {
         this.sources = new JdbcSourceRepository(transactions);
         this.targets = new JdbcTargetsRepository(transactions);
         this.documents = new JdbcDocumentStore(transactions, Clock.systemUTC());
+        this.documentVersions = new JdbcDocumentVersions(transactions);
         this.credentials = new JdbcCredentialStore(transactions, Clock.systemUTC());
     }
 
@@ -105,6 +109,11 @@ final class H2VaultSession implements VaultSession {
     @Override
     public DocumentStore documents() {
         return documents;
+    }
+
+    @Override
+    public DocumentVersions documentVersions() {
+        return documentVersions;
     }
 
     @Override

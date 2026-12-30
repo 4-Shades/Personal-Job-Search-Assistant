@@ -2,27 +2,23 @@ package jobassistant.domain.application;
 
 import java.util.Arrays;
 import java.util.Objects;
+import jobassistant.domain.document.DocumentKind;
+import jobassistant.domain.document.DocumentVersionId;
 
 /** One document version in a package, with the exact bytes that would be sent. Immutable. */
 public final class PackagedDocument {
 
-    /** What the document is. */
-    public enum Kind {
-        RESUME,
-        COVER_LETTER
-    }
-
-    private final Kind kind;
+    private final DocumentKind kind;
     private final DocumentVersionId version;
     private final byte[] content;
 
-    public PackagedDocument(Kind kind, DocumentVersionId version, byte[] content) {
+    public PackagedDocument(DocumentKind kind, DocumentVersionId version, byte[] content) {
         this.kind = Objects.requireNonNull(kind, "kind");
         this.version = Objects.requireNonNull(version, "version");
         this.content = content.clone();
     }
 
-    public Kind kind() {
+    public DocumentKind kind() {
         return kind;
     }
 

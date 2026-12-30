@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.testfx.util.WaitForAsyncUtils.waitForFxEvents;
 
 import java.nio.file.Path;
+import java.util.Set;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextArea;
 import javafx.scene.input.KeyCode;
@@ -13,6 +14,7 @@ import jobassistant.app.port.VaultSession;
 import jobassistant.domain.job.AnalysisState;
 import jobassistant.domain.job.Job;
 import jobassistant.infra.config.PropertiesAppConfigStore;
+import jobassistant.infra.llm.OllamaDraftWriter;
 import jobassistant.infra.llm.OllamaRequirementReader;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.testfixtures.ExtractionReplies;
@@ -68,7 +70,8 @@ class AnalyzeJobFlowTest {
         new PropertiesAppConfigStore(root.resolve("config")).saveDataFolder(data);
         var chat = ScriptedChatModel.replying(ExtractionReplies.PROSE, ExtractionReplies.VALID);
         Wiring wiring = TestWiring.in(root, StubOllamaHealth.ready()).withAnalysis(
-                new AnalysisAdapters(new OllamaRequirementReader(settings -> chat), Runnable::run));
+                new AnalysisAdapters(new OllamaRequirementReader(settings -> chat),
+                        new OllamaDraftWriter(settings -> chat), Set.of(), Runnable::run));
         robot.interact(() -> new JobAssistantApp().start(stage, wiring));
         waitForFxEvents();
         Keys.tabTo(robot, stage, "#unlockPassphrase");

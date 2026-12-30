@@ -16,21 +16,21 @@ import java.util.Random;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import jobassistant.domain.document.DocumentVersion;
 import jobassistant.domain.job.Job;
 import jobassistant.infra.vault.H2Vault;
 import jobassistant.testfixtures.VaultFixture;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.RepetitionInfo;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.api.RepetitionInfo;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 /**
  * TDD.md section 7 and BDD.md "A forced exit leaves no partial records" (SRS-89). A child JVM
- * saves jobs with their requirements and is killed with {@link Process#destroyForcibly()}, so
- * no shutdown hook runs. Documents arrive in phase 17; a job and its requirements stand in for
- * "a record and its links".
+ * saves jobs, each with its requirements and a resume, and is killed with
+ * {@link Process#destroyForcibly()}, so no shutdown hook runs.
  */
 @Tag("integration")
 @Tag("SRS-89")
@@ -85,7 +85,7 @@ class CrashConsistencyIT {
                 .isGreaterThanOrEqualTo(reportedCommits);
     }
 
-    /** Opens the vault after the kill and checks that every job has all its requirements. */
+    /** Opens the vault after the kill and checks that every job has all its requirements and its whole resume. */
     private List<Job> reopenAndCheck() {
         try (H2Vault vault = VaultFixture.open(folder)) {
             JdbcTransactions transactions = new JdbcTransactions(vault.dataSource());
@@ -93,6 +93,14 @@ class CrashConsistencyIT {
             assertThat(jobs).allSatisfy(job -> assertThat(job.requirements())
                     .as(job.title().orElse("untitled"))
                     .hasSize(CrashingWriter.REQUIREMENTS_PER_JOB));
+            JdbcDocumentVersions versions = new JdbcDocumentVersions(transactions);
+            for (Job job : jobs) {
+                List<DocumentVersion> saved = transactions.inTransaction(() -> versions.findByJob(job.id()));
+                assertThat(saved).hasSize(1);
+                assertThat(saved.getFirst().body().claims()).hasSize(CrashingWriter.CLAIMS_PER_RESUME)
+                        .allSatisfy(placed -> assertThat(placed.claim().evidence())
+                                .hasSize(CrashingWriter.LINKS_PER_CLAIM));
+            }
             return jobs;
         }
     }

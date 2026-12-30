@@ -9,6 +9,7 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import jobassistant.app.port.OllamaEndpoint;
 import jobassistant.app.port.OllamaStatus;
 import jobassistant.app.port.VaultSession;
@@ -21,6 +22,7 @@ import jobassistant.domain.match.Factor;
 import jobassistant.infra.github.GitHubApiClient;
 import jobassistant.testfixtures.FakeVaults;
 import jobassistant.testfixtures.HashEmbeddingModel;
+import jobassistant.testfixtures.NoDraftWriter;
 import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubDocumentReader;
 import jobassistant.testfixtures.StubOllamaHealth;
@@ -50,7 +52,8 @@ class MainViewModelTest {
                 DiscoveryAdapters.standard(new RecordingHttpGateway(), duration -> { }),
                 new AnalysisAdapters((endpoint, description, attempt) -> {
                     throw new AssertionError("Opening the window must not call the model");
-                }, Runnable::run), new MatchingAdapters(embedding, Runnable::run), Runnable::run, Runnable::run);
+                }, new NoDraftWriter(), Set.of(), Runnable::run), new MatchingAdapters(embedding, Runnable::run),
+                Runnable::run, Runnable::run);
         model.start();
         return model;
     }

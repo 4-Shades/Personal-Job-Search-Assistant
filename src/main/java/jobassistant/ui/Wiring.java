@@ -28,7 +28,7 @@ import jobassistant.infra.vault.VaultSettings;
  * @param github       GitHub's API, for the repositories the user selects
  * @param clock        the time and the user's time zone, for the date a job is found
  * @param discovery    the gateway, readers and waiting that job discovery uses
- * @param analysis     the model and the thread that job analysis uses
+ * @param analysis     the model and the thread that job analysis and drafting use
  * @param matching     the embedding model and the thread that evidence matching uses
  */
 public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, Executor background, Executor fx,

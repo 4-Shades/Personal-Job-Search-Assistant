@@ -10,6 +10,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import jobassistant.ui.FilePicker;
+import jobassistant.ui.document.DocumentsView;
 import jobassistant.ui.github.GitHubViews;
 import jobassistant.ui.jobs.JobsView;
 import jobassistant.ui.knowledge.EvidenceView;
@@ -42,6 +43,7 @@ public final class MainView {
                         GitHubViews.picker(model.githubImport())).root()),
                 tab("profileTab", "Profile", new ProfileView(model.profile()).root()),
                 tab("jobsTab", "Jobs", new JobsView(model.jobs(), model.sources()).root()),
+                tab("documentsTab", "Documents", new DocumentsView(model.documents()).root()),
                 tab("settingsTab", "Settings", scrolling(settings)));
         tabs.setId("mainTabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);

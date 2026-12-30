@@ -3,12 +3,14 @@ package jobassistant.ui;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Optional;
+import java.util.Set;
 import jobassistant.app.port.LlmUnavailableException;
 import jobassistant.infra.config.PropertiesAppConfigStore;
 import jobassistant.infra.document.DocumentFileReader;
 import jobassistant.infra.github.GitHubApiClient;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.testfixtures.HashEmbeddingModel;
+import jobassistant.testfixtures.NoDraftWriter;
 import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubOllamaHealth;
 import jobassistant.testfixtures.VaultFixture;
@@ -38,7 +40,7 @@ final class TestWiring {
                 DiscoveryAdapters.standard(new RecordingHttpGateway(), duration -> { }),
                 new AnalysisAdapters((endpoint, description, attempt) -> {
                     throw new LlmUnavailableException("No model in this test", null);
-                }, Runnable::run),
+                }, new NoDraftWriter(), Set.of(), Runnable::run),
                 new MatchingAdapters(new HashEmbeddingModel(), Runnable::run));
     }
 }

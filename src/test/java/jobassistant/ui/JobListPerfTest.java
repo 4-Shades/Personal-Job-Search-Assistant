@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -24,6 +25,7 @@ import jobassistant.domain.job.RequirementCategory;
 import jobassistant.infra.github.GitHubApiClient;
 import jobassistant.infra.index.BgeEmbeddingModel;
 import jobassistant.infra.vault.H2Vaults;
+import jobassistant.testfixtures.NoDraftWriter;
 import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubDocumentReader;
 import jobassistant.testfixtures.StubOllamaHealth;
@@ -71,7 +73,7 @@ class JobListPerfTest {
                     DiscoveryAdapters.standard(new RecordingHttpGateway(), duration -> { }),
                     new AnalysisAdapters((endpoint, description, attempt) -> {
                         throw new AssertionError("Listing must not call the model");
-                    }, Runnable::run),
+                    }, new NoDraftWriter(), Set.of(), Runnable::run),
                     new MatchingAdapters(new BgeEmbeddingModel(), scoring), Runnable::run, Platform::runLater);
             robot.interact(() -> {
                 stage.setScene(new Scene(new JobsView(model.jobs(), model.sources()).root(), 1200, 800));

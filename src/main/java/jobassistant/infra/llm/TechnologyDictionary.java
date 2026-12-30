@@ -1,14 +1,12 @@
 package jobassistant.infra.llm;
 
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Known technology names (R4 in the phase 2 spike results), used to move tools the
@@ -30,20 +28,18 @@ public final class TechnologyDictionary {
     }
 
     public static TechnologyDictionary load() {
+        return new TechnologyDictionary(knownNames().stream().map(TechnologyDictionary::normalize)
+                .collect(Collectors.toSet()));
+    }
+
+    /** The names as the list writes them, such as "Node.js". */
+    public static Set<String> knownNames() {
         try (InputStream in = TechnologyDictionary.class.getResourceAsStream(RESOURCE)) {
             if (in == null) {
                 throw new IllegalStateException("Missing resource " + RESOURCE);
             }
-            Set<String> names = new HashSet<>();
-            var reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
-            String line;
-            while ((line = reader.readLine()) != null) {
-                String name = line.strip();
-                if (!name.isEmpty() && !name.startsWith("#")) {
-                    names.add(normalize(name));
-                }
-            }
-            return new TechnologyDictionary(names);
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).lines().map(String::strip)
+                    .filter(name -> !name.isEmpty() && !name.startsWith("#")).collect(Collectors.toUnmodifiableSet());
         } catch (IOException e) {
             throw new UncheckedIOException("Cannot read " + RESOURCE, e);
         }

@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.Optional;
 import jobassistant.app.port.CredentialStore;
 import jobassistant.app.port.DocumentStore;
+import jobassistant.app.port.DocumentVersions;
 import jobassistant.app.port.DuplicateReviews;
 import jobassistant.app.port.EvidenceRepository;
 import jobassistant.app.port.JobRepository;
@@ -23,7 +24,7 @@ import jobassistant.domain.match.Weights;
 
 /**
  * Vaults in memory: a passphrase and stored settings, evidence, profile, targets, imported
- * files, credentials, jobs, duplicate decisions and job sources per folder.
+ * files, credentials, jobs, generated documents, duplicate decisions and job sources per folder.
  */
 public final class FakeVaults implements Vaults {
 
@@ -107,6 +108,7 @@ public final class FakeVaults implements Vaults {
         final InMemoryCredentialStore credentials = new InMemoryCredentialStore();
         final InMemoryJobRepository jobs = new InMemoryJobRepository();
         final InMemoryDuplicateReviews duplicates = new InMemoryDuplicateReviews();
+        final InMemoryDocumentVersions documentVersions = new InMemoryDocumentVersions();
         final InMemorySourceRepository sources = new InMemorySourceRepository();
     }
 
@@ -140,6 +142,11 @@ public final class FakeVaults implements Vaults {
         @Override
         public DocumentStore documents() {
             return stores.documents;
+        }
+
+        @Override
+        public DocumentVersions documentVersions() {
+            return stores.documentVersions;
         }
 
         @Override

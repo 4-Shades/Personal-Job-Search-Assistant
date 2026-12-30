@@ -7,13 +7,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.net.URI;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
+import jobassistant.domain.document.DocumentBody;
+import jobassistant.domain.document.DocumentKind;
+import jobassistant.domain.document.DocumentVersion;
+import jobassistant.domain.document.DocumentVersionId;
 import jobassistant.domain.job.DuplicateFlag;
 import jobassistant.domain.job.Job;
 import jobassistant.domain.job.JobId;
 import jobassistant.domain.job.MergedIdentity;
 import jobassistant.domain.job.WorkArrangement;
 import jobassistant.testfixtures.ImmediateTransactions;
+import jobassistant.testfixtures.InMemoryDocumentVersions;
 import jobassistant.testfixtures.InMemoryDuplicateReviews;
 import jobassistant.testfixtures.InMemoryJobRepository;
 import jobassistant.testfixtures.UserEditFixture;
@@ -31,7 +37,8 @@ class ManageJobsTest {
 
     private final InMemoryJobRepository store = new InMemoryJobRepository();
     private final InMemoryDuplicateReviews reviews = new InMemoryDuplicateReviews();
-    private final ManageJobs manage = new ManageJobs(new ImmediateTransactions(), store, reviews);
+    private final InMemoryDocumentVersions documents = new InMemoryDocumentVersions();
+    private final ManageJobs manage = new ManageJobs(new ImmediateTransactions(), store, reviews, documents);
 
     private final Job first = aJob().title("Java Developer").company("Acme Corp").location("Manila")
             .url("https://a.example/1").discoveredAt(Instant.parse("2026-12-20T08:00:00Z")).build();
@@ -74,6 +81,19 @@ class ManageJobsTest {
         assertThat(merged.deadline()).hasValue(LocalDate.of(2027, 1, 31));
         assertThat(merged.arrangement()).isEqualTo(WorkArrangement.HYBRID);
         assertThat(manage.flags()).isEmpty();
+    }
+
+    @Test
+    @Tag("SRS-44")
+    @DisplayName("the merged job's documents go to the kept job")
+    void mergeKeepsDocuments() {
+        documents.add(new DocumentVersion(DocumentVersionId.random(), second.id(), 1,
+                new DocumentBody(DocumentKind.RESUME, "", List.of(), List.of(), ""), Instant.EPOCH));
+
+        manage.merge(second.id(), first.id(), UserEditFixture.token());
+
+        assertThat(documents.findByJob(first.id())).hasSize(1);
+        assertThat(documents.findByJob(second.id())).isEmpty();
     }
 
     @Test

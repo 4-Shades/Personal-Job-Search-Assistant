@@ -6,6 +6,8 @@ import java.util.concurrent.Executor;
 import jobassistant.app.analysis.AnalyzeJob;
 import jobassistant.app.discovery.DiscoverJobs;
 import jobassistant.app.discovery.ManageSources;
+import jobassistant.app.document.GenerateDocuments;
+import jobassistant.app.document.ManageDocuments;
 import jobassistant.app.github.ImportRepositories;
 import jobassistant.app.github.ManageGitHubAccount;
 import jobassistant.app.importing.ImportDocument;
@@ -26,6 +28,7 @@ import jobassistant.ui.AnalysisAdapters;
 import jobassistant.ui.Async;
 import jobassistant.ui.DiscoveryAdapters;
 import jobassistant.ui.MatchingAdapters;
+import jobassistant.ui.document.DocumentsViewModel;
 import jobassistant.ui.github.GitHubImportViewModel;
 import jobassistant.ui.github.GitHubSettingsViewModel;
 import jobassistant.ui.jobs.JobsViewModel;
@@ -38,7 +41,7 @@ import jobassistant.ui.setup.OllamaCheckViewModel;
 
 /**
  * The main window after unlock (SRS-1): the Ollama status banner (SRS-3), the knowledge base,
- * profile and job views, and settings (SRS-2). Document review follows.
+ * profile, job and document views, and settings (SRS-2).
  */
 public final class MainViewModel {
 
@@ -53,13 +56,14 @@ public final class MainViewModel {
     private final Executor matchingExecutor;
     private final Executor fx;
     private final JobsViewModel jobs;
+    private final DocumentsViewModel documents;
     private final WeightsViewModel weights;
     private final SourcesViewModel sources;
 
     /**
      * @param clock     the time and the user's time zone, for the date a job is found
      * @param discovery the gateway, readers and waiting for job discovery
-     * @param analysis  the model and the thread for job analysis
+     * @param analysis  the model and the thread for job analysis and drafting
      * @param matching  the embedding model and the thread for evidence matching
      */
     public MainViewModel(VaultSession session, CheckOllama checkOllama, DocumentReader documentReader,
@@ -88,12 +92,18 @@ public final class MainViewModel {
                 new InMemoryEvidenceIndex(matching.model()));
         this.matchingExecutor = matching.executor();
         this.fx = fx;
-        this.jobs = new JobsViewModel(new ManageJobs(session.transactions(), session.jobs(), session.duplicates()),
+        this.jobs = new JobsViewModel(new ManageJobs(session.transactions(), session.jobs(), session.duplicates(),
+                session.documentVersions()),
                 intake, new AnalyzeJob(session.transactions(), session.jobs(), session.settings(), analysis.reader()),
                 analysis.executor(),
                 new ScoreJobs(session.transactions(), session.jobs(), matchEvidence, session.profile(),
                         session.targets(), session.settings(), clock),
                 matching.executor(), fx, clock.getZone());
+        ManageDocuments versions = new ManageDocuments(session.transactions(), session.documentVersions(),
+                session.jobs(), session.evidence(), session.profile(), analysis.technologies(), clock);
+        this.documents = new DocumentsViewModel(new GenerateDocuments(session.transactions(), session.jobs(),
+                session.settings(), matchEvidence, versions, analysis.writer()), versions, jobs.selected(),
+                analysis.executor(), fx, clock.getZone());
         this.weights = new WeightsViewModel(new ManageWeights(session.transactions(), session.settings()),
                 this::rescoreJobs);
         this.sources = new SourcesViewModel(new ManageSources(session.transactions(), session.sources()),
@@ -117,9 +127,10 @@ public final class MainViewModel {
         ollama.check();
     }
 
-    /** The scores follow the evidence, profile, targets and weights as they are now (SRS-11, SRS-29). */
+    /** The scores and the check of the shown document follow the evidence and profile as they are now (SRS-11, SRS-29). */
     private void rescoreJobs() {
         jobs.rescore();
+        documents.refresh();
     }
 
     public OllamaCheckViewModel ollama() {
@@ -148,6 +159,10 @@ public final class MainViewModel {
 
     public JobsViewModel jobs() {
         return jobs;
+    }
+
+    public DocumentsViewModel documents() {
+        return documents;
     }
 
     public WeightsViewModel weights() {
