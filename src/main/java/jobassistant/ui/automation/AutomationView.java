@@ -48,7 +48,8 @@ public final class AutomationView {
             schedules.addRow(schedules.getRowCount(), enabled, every, unit,
                     button("run" + name, "Run now", () -> model.runNow(form.workflow())), next);
         }
-        Label about = new Label("Runs start only while the application is open. Missed runs are made up for by one run."
+        Label about = new Label("Runs start while the application is open, or when it is started with --headless."
+                + " Missed runs are made up for by one run."
                 + " Documents are drafted for up to " + Workflows.DOCUMENTS_PER_RUN + " jobs per run that score "
                 + (int) Workflows.DOCUMENTS_FROM_SCORE + " or more and have none yet. Nothing is ever sent.");
         about.setWrapText(true);
@@ -57,6 +58,14 @@ public final class AutomationView {
         message.setId("automationMessage");
         message.setWrapText(true);
         message.textProperty().bind(model.message());
+
+        Label skipped = new Label();
+        skipped.setId("skippedRuns");
+        skipped.setWrapText(true);
+        skipped.setMinHeight(Region.USE_PREF_SIZE);
+        skipped.textProperty().bind(model.skipped());
+        skipped.visibleProperty().bind(model.skipped().isNotEmpty());
+        skipped.managedProperty().bind(skipped.visibleProperty());
 
         TableView<RunRow> runs = new TableView<>(model.runs());
         runs.setId("runs");
@@ -89,7 +98,7 @@ public final class AutomationView {
         retry.disableProperty().bind(model.canRetry().not());
 
         root = new VBox(8, about, schedules, new HBox(8, button("saveSchedules", "Save schedules", model::save), message),
-                runs, result, retry);
+                skipped, runs, result, retry);
         root.setPadding(new Insets(12));
     }
 

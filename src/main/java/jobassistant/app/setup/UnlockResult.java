@@ -18,6 +18,10 @@ public sealed interface UnlockResult {
     record WrongPassphrase() implements UnlockResult {
     }
 
+    /** SRS-63: another window or a scheduled run has the vault open; nothing was changed. */
+    record InUse() implements UnlockResult {
+    }
+
     /** SRS-80: the upgrade failed, the vault was put back, and the backup is kept here. */
     record UpgradeFailed(String message, Path backup) implements UnlockResult {
     }

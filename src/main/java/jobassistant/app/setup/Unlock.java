@@ -6,6 +6,7 @@ import java.util.Optional;
 import jobassistant.app.port.AppConfigStore;
 import jobassistant.app.port.PassphraseRejectedException;
 import jobassistant.app.port.UpgradeFailedException;
+import jobassistant.app.port.VaultInUseException;
 import jobassistant.app.port.Vaults;
 
 /** SRS-58: at start, decide between setup and unlock, and unlock with the passphrase. */
@@ -37,8 +38,13 @@ public final class Unlock {
         if (folder.isEmpty()) {
             return new UnlockResult.NeedsSetup();
         }
+        if (passphrase.length == 0) {
+            return new UnlockResult.WrongPassphrase();
+        }
         try {
             return new UnlockResult.Unlocked(vaults.open(folder.get(), passphrase));
+        } catch (VaultInUseException e) {
+            return new UnlockResult.InUse();
         } catch (PassphraseRejectedException e) {
             return new UnlockResult.WrongPassphrase();
         } catch (UpgradeFailedException e) {

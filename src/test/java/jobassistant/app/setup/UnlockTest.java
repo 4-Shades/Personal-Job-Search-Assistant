@@ -59,12 +59,24 @@ class UnlockTest {
     }
 
     @Test
+    @Tag("SRS-63")
+    @DisplayName("a vault that is open elsewhere is not opened a second time")
+    void inUse() {
+        vaults.existing(FOLDER, "correct horse");
+        config.saveDataFolder(FOLDER);
+        vaults.openElsewhere(FOLDER);
+
+        assertThat(unlock.unlock("correct horse".toCharArray())).isEqualTo(new UnlockResult.InUse());
+    }
+
+    @Test
     @DisplayName("Scenario: a wrong passphrase is refused")
     void wrongPassphraseIsRefused() {
         vaults.existing(FOLDER, "correct horse");
         config.saveDataFolder(FOLDER);
 
         assertThat(unlock.unlock("wrong horse".toCharArray())).isEqualTo(new UnlockResult.WrongPassphrase());
+        assertThat(unlock.unlock(new char[0])).isEqualTo(new UnlockResult.WrongPassphrase());
     }
 
     @Test

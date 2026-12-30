@@ -24,6 +24,7 @@ import jobassistant.domain.job.JobRequirement;
 import jobassistant.domain.job.RequirementCategory;
 import jobassistant.infra.github.GitHubApiClient;
 import jobassistant.infra.index.BgeEmbeddingModel;
+import jobassistant.infra.vault.FileSkipNotices;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.testfixtures.NoDraftWriter;
 import jobassistant.testfixtures.RecordingHttpGateway;
@@ -32,6 +33,9 @@ import jobassistant.testfixtures.StubOllamaHealth;
 import jobassistant.testfixtures.VaultFixture;
 import jobassistant.ui.jobs.JobsView;
 import jobassistant.ui.main.MainViewModel;
+import jobassistant.wiring.AnalysisAdapters;
+import jobassistant.wiring.DiscoveryAdapters;
+import jobassistant.wiring.MatchingAdapters;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -75,7 +79,7 @@ class JobListPerfTest {
                         throw new AssertionError("Listing must not call the model");
                     }, new NoDraftWriter(), Set.of(), Runnable::run),
                     new MatchingAdapters(new BgeEmbeddingModel(), scoring),
-                    new AutomationAdapters((period, task) -> () -> { }, Runnable::run), Runnable::run, Platform::runLater);
+                    new AutomationAdapters((period, task) -> () -> { }, Runnable::run, new FileSkipNotices()), Runnable::run, Platform::runLater);
             robot.interact(() -> {
                 stage.setScene(new Scene(new JobsView(model.jobs(), model.sources()).root(), 1200, 800));
                 stage.show();

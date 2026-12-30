@@ -33,6 +33,7 @@ import jobassistant.testfixtures.ScriptedChatModel;
 import jobassistant.testfixtures.StubOllamaHealth;
 import jobassistant.testfixtures.VaultFixture;
 import jobassistant.ui.document.ReviewLine;
+import jobassistant.wiring.AnalysisAdapters;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
 import org.junit.jupiter.api.AfterEach;

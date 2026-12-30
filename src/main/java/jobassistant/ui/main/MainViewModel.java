@@ -3,41 +3,29 @@ package jobassistant.ui.main;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.concurrent.Executor;
-import jobassistant.app.analysis.AnalyzeJob;
-import jobassistant.app.discovery.DiscoverJobs;
 import jobassistant.app.discovery.ManageSources;
 import jobassistant.app.document.ExportDocument;
-import jobassistant.app.document.GenerateDocuments;
 import jobassistant.app.document.ManageDocuments;
 import jobassistant.app.github.ImportRepositories;
 import jobassistant.app.github.ManageGitHubAccount;
 import jobassistant.app.importing.ImportDocument;
-import jobassistant.app.jobs.JobIntake;
 import jobassistant.app.jobs.ManageJobs;
 import jobassistant.app.knowledge.ManageEvidence;
 import jobassistant.app.knowledge.ManageProfile;
 import jobassistant.app.matching.ManageWeights;
 import jobassistant.app.matching.MatchEvidence;
-import jobassistant.app.matching.ScoreJobs;
 import jobassistant.app.port.DocumentReader;
 import jobassistant.app.port.GitHubClient;
 import jobassistant.app.port.Notifier;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.setup.CheckOllama;
 import jobassistant.app.setup.ManageOllamaSettings;
-import jobassistant.app.workflow.ModelTurn;
-import jobassistant.app.workflow.RunRecorder;
-import jobassistant.app.workflow.Scheduler;
 import jobassistant.app.workflow.Workflows;
 import jobassistant.domain.workflow.Workflow;
 import jobassistant.domain.workflow.WorkflowRun;
 import jobassistant.infra.document.DocxExporter;
-import jobassistant.infra.index.InMemoryEvidenceIndex;
-import jobassistant.ui.AnalysisAdapters;
 import jobassistant.ui.Async;
 import jobassistant.ui.AutomationAdapters;
-import jobassistant.ui.DiscoveryAdapters;
-import jobassistant.ui.MatchingAdapters;
 import jobassistant.ui.automation.AutomationViewModel;
 import jobassistant.ui.document.DocumentsViewModel;
 import jobassistant.ui.github.GitHubImportViewModel;
@@ -49,6 +37,10 @@ import jobassistant.ui.knowledge.ImportViewModel;
 import jobassistant.ui.matching.WeightsViewModel;
 import jobassistant.ui.profile.ProfileViewModel;
 import jobassistant.ui.setup.OllamaCheckViewModel;
+import jobassistant.wiring.AnalysisAdapters;
+import jobassistant.wiring.DiscoveryAdapters;
+import jobassistant.wiring.MatchingAdapters;
+import jobassistant.wiring.WorkflowServices;
 
 /**
  * The main window after unlock (SRS-1): the Ollama status banner (SRS-3), the knowledge base,
@@ -100,26 +92,14 @@ public final class MainViewModel {
         this.githubImport = new GitHubImportViewModel(
                 new ImportRepositories(session.transactions(), github, account, session.evidence()), background, fx,
                 evidence::load);
-        JobIntake intake = new JobIntake(session.transactions(), session.jobs(), session.duplicates(), clock);
-        this.matchEvidence = new MatchEvidence(session.transactions(), session.evidence(),
-                new InMemoryEvidenceIndex(matching.model()));
+        WorkflowServices services = WorkflowServices.over(session, notifier(), clock, discovery, analysis, matching);
+        ManageDocuments versions = services.versions();
+        Workflows workflows = services.workflows();
+        this.matchEvidence = services.matching();
         this.matchingExecutor = matching.executor();
         this.fx = fx;
-        ScoreJobs scoring = new ScoreJobs(session.transactions(), session.jobs(), matchEvidence, session.profile(),
-                session.targets(), session.settings(), clock);
-        ManageDocuments versions = new ManageDocuments(session.transactions(), session.documentVersions(),
-                session.jobs(), session.evidence(), session.profile(), analysis.technologies(), clock);
-        RunRecorder recorder = new RunRecorder(session.transactions(), session.workflowRuns(), notifier(), clock);
-        Workflows workflows = new Workflows(recorder,
-                new DiscoverJobs(session.transactions(), session.sources(), discovery.readers(), discovery.http(), intake,
-                        clock, discovery.sleeper()),
-                new AnalyzeJob(session.transactions(), session.jobs(), session.settings(), analysis.reader()),
-                new GenerateDocuments(session.transactions(), session.jobs(), session.settings(), matchEvidence, versions,
-                        analysis.writer()),
-                scoring, session.transactions(), session.jobs(), session.documentVersions(),
-                new ModelTurn(analysis.executor()), clock);
         this.jobs = new JobsViewModel(new ManageJobs(session.transactions(), session.jobs(), session.duplicates(),
-                session.documentVersions()), intake, workflows::analyze, analysis.executor(), scoring,
+                session.documentVersions()), services.intake(), workflows::analyze, analysis.executor(), services.scoring(),
                 matching.executor(), fx, clock.getZone());
         this.documents = new DocumentsViewModel(workflows::generate, versions,
                 new ExportDocument(versions, new DocxExporter()), jobs.selected(), analysis.executor(), background, fx,
@@ -128,9 +108,9 @@ public final class MainViewModel {
                 this::rescoreJobs);
         this.sources = new SourcesViewModel(new ManageSources(session.transactions(), session.sources()),
                 workflows::discover, automate.executor(), fx, clock.getZone(), jobs::reload);
-        this.automation = new AutomationViewModel(new Scheduler(session.transactions(), session.settings(),
-                session.workflowRuns(), workflows, clock), workflows, recorder, automate.ticker(), automate.executor(),
-                fx, clock.getZone(), this::showResultsOf);
+        this.automation = new AutomationViewModel(services.scheduler(), workflows, services.recorder(),
+                () -> automate.notices().take(session.dataFolder()), automate.ticker(), automate.executor(), fx,
+                clock.getZone(), this::showResultsOf);
     }
 
     /** Runs are recorded only after the constructor, when {@link #automation} is there. */

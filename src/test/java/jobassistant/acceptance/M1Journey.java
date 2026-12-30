@@ -17,19 +17,20 @@ import jobassistant.infra.llm.OllamaDraftWriter;
 import jobassistant.infra.llm.OllamaHealthCheck;
 import jobassistant.infra.llm.OllamaRequirementReader;
 import jobassistant.infra.llm.TechnologyDictionary;
+import jobassistant.infra.vault.FileSkipNotices;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.testfixtures.ExtractionReplies;
 import jobassistant.testfixtures.ImportFixtures;
 import jobassistant.testfixtures.VaultFixture;
-import jobassistant.ui.AnalysisAdapters;
 import jobassistant.ui.AutomationAdapters;
-import jobassistant.ui.DiscoveryAdapters;
-import jobassistant.ui.MatchingAdapters;
 import jobassistant.ui.document.DocumentsViewModel;
 import jobassistant.ui.document.ReviewLine;
 import jobassistant.ui.document.ReviewViewModel;
 import jobassistant.ui.jobs.DetailLine;
 import jobassistant.ui.main.MainViewModel;
+import jobassistant.wiring.AnalysisAdapters;
+import jobassistant.wiring.DiscoveryAdapters;
+import jobassistant.wiring.MatchingAdapters;
 
 /**
  * What a user does in M1 (SRS 4.1), from a resume file and a pasted job description to exported
@@ -98,7 +99,7 @@ public final class M1Journey {
                 new AnalysisAdapters(new OllamaRequirementReader(), new OllamaDraftWriter(),
                         TechnologyDictionary.knownNames(), Runnable::run),
                 new MatchingAdapters(new BgeEmbeddingModel(), Runnable::run),
-                new AutomationAdapters((period, task) -> () -> { }, Runnable::run), Runnable::run, Runnable::run);
+                new AutomationAdapters((period, task) -> () -> { }, Runnable::run, new FileSkipNotices()), Runnable::run, Runnable::run);
         try {
             app.ollama().address().set(ollama);
             app.start();

@@ -21,6 +21,7 @@ import jobassistant.testfixtures.ExtractionReplies;
 import jobassistant.testfixtures.ScriptedChatModel;
 import jobassistant.testfixtures.StubOllamaHealth;
 import jobassistant.testfixtures.VaultFixture;
+import jobassistant.wiring.AnalysisAdapters;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;

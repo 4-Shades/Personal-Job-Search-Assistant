@@ -20,17 +20,18 @@ import jobassistant.domain.job.RequirementCategory;
 import jobassistant.domain.job.WorkArrangement;
 import jobassistant.domain.match.Factor;
 import jobassistant.infra.github.GitHubApiClient;
+import jobassistant.infra.vault.FileSkipNotices;
 import jobassistant.testfixtures.FakeVaults;
 import jobassistant.testfixtures.HashEmbeddingModel;
 import jobassistant.testfixtures.NoDraftWriter;
 import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubDocumentReader;
 import jobassistant.testfixtures.StubOllamaHealth;
-import jobassistant.ui.AnalysisAdapters;
 import jobassistant.ui.AutomationAdapters;
-import jobassistant.ui.DiscoveryAdapters;
-import jobassistant.ui.MatchingAdapters;
 import jobassistant.ui.jobs.DetailLine;
+import jobassistant.wiring.AnalysisAdapters;
+import jobassistant.wiring.DiscoveryAdapters;
+import jobassistant.wiring.MatchingAdapters;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -54,7 +55,7 @@ class MainViewModelTest {
                 new AnalysisAdapters((endpoint, description, attempt) -> {
                     throw new AssertionError("Opening the window must not call the model");
                 }, new NoDraftWriter(), Set.of(), Runnable::run), new MatchingAdapters(embedding, Runnable::run),
-                new AutomationAdapters((period, task) -> () -> { }, Runnable::run),
+                new AutomationAdapters((period, task) -> () -> { }, Runnable::run, new FileSkipNotices()),
                 Runnable::run, Runnable::run);
         model.start();
         return model;

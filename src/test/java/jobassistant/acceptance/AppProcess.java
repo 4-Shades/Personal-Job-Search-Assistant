@@ -77,7 +77,11 @@ final class AppProcess implements AutoCloseable {
 
     /** The TCP ports it listens on and the UDP ports it is bound to, as the operating system lists them. */
     List<String> openPorts() throws IOException {
-        String pid = Long.toString(process.pid());
+        return openPorts(process.pid());
+    }
+
+    static List<String> openPorts(long process) throws IOException {
+        String pid = Long.toString(process);
         if (System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win")) {
             // "TCP 127.0.0.1:1234 0.0.0.0:0 LISTENING 42": the state is translated, the empty peer is not.
             return lines("netstat", "-ano").filter(line -> {

@@ -19,6 +19,7 @@ import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubOllamaHealth;
 import jobassistant.testfixtures.VaultFixture;
 import jobassistant.ui.jobs.JobRow;
+import jobassistant.wiring.DiscoveryAdapters;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;

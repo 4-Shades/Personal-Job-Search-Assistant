@@ -2,8 +2,10 @@ package jobassistant.testfixtures;
 
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import jobassistant.app.port.CredentialStore;
 import jobassistant.app.port.DocumentStore;
 import jobassistant.app.port.DocumentVersions;
@@ -18,6 +20,7 @@ import jobassistant.app.port.SourceRepository;
 import jobassistant.app.port.TargetsRepository;
 import jobassistant.app.port.Transactions;
 import jobassistant.app.port.UpgradeFailedException;
+import jobassistant.app.port.VaultInUseException;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.port.Vaults;
 import jobassistant.app.port.WorkflowRuns;
@@ -33,6 +36,7 @@ public final class FakeVaults implements Vaults {
 
     private final Map<Path, String> passphrases = new HashMap<>();
     private final Map<Path, Stores> stores = new HashMap<>();
+    private final Set<Path> inUse = new HashSet<>();
     private Path failedUpgradeBackup;
 
     /** A vault that already exists in the folder. */
@@ -40,6 +44,11 @@ public final class FakeVaults implements Vaults {
         passphrases.put(folder, passphrase);
         stores.put(folder, new Stores());
         return this;
+    }
+
+    /** Another process has the vault in this folder open. */
+    public synchronized void openElsewhere(Path folder) {
+        inUse.add(folder);
     }
 
     /** The next open fails its upgrade, with this backup. */
@@ -65,6 +74,9 @@ public final class FakeVaults implements Vaults {
     public synchronized VaultSession open(Path folder, char[] passphrase) {
         if (!exists(folder)) {
             throw new IllegalStateException("No vault in " + folder);
+        }
+        if (inUse.contains(folder)) {
+            throw new VaultInUseException();
         }
         if (!passphrases.get(folder).equals(new String(passphrase))) {
             throw new PassphraseRejectedException();

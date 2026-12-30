@@ -1,4 +1,4 @@
-package jobassistant.ui;
+package jobassistant.wiring;
 
 import java.util.List;
 import java.util.Objects;

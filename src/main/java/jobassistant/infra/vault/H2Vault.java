@@ -24,7 +24,7 @@ import org.h2.jdbcx.JdbcDataSource;
  *
  * <p>The data folder holds {@value #DATABASE_FILE}, encrypted with AES, and {@value #HEADER_FILE},
  * which says how to derive the keys from the passphrase and holds no secret. Migration backups
- * go to {@value #BACKUP_FOLDER}. Nothing is written outside the data folder: the H2 trace file
+ * go to {@value #BACKUP_FOLDER}. {@link VaultLock} keeps an empty lock file there too. Nothing is written outside the data folder: the H2 trace file
  * is turned off, because it can hold SQL text in the clear.
  *
  * <p>While the vault is open, one connection is held so the database stays open between uses.
@@ -44,11 +44,14 @@ public final class H2Vault implements AutoCloseable {
 
     private final LockableDataSource dataSource;
     private final Connection keeper;
+    private final VaultLock lock;
     private final String schemaVersion;
     private final Optional<Path> migrationBackup;
     private boolean closed;
 
-    private H2Vault(JdbcDataSource dataSource, String schemaVersion, Optional<Path> migrationBackup) {
+    private H2Vault(VaultLock lock, JdbcDataSource dataSource, String schemaVersion,
+            Optional<Path> migrationBackup) {
+        this.lock = lock;
         this.dataSource = new LockableDataSource(dataSource);
         this.schemaVersion = schemaVersion;
         this.migrationBackup = migrationBackup;
@@ -82,16 +85,18 @@ public final class H2Vault implements AutoCloseable {
         byte[] salt = new byte[SALT_BYTES];
         RANDOM.nextBytes(salt);
         PassphraseKeys keys = PassphraseKeys.derive(passphrase, salt, settings.kdfIterations());
+        VaultLock lock = VaultLock.take(folder);
         try {
             JdbcDataSource dataSource = dataSource(folder, keys, false);
             Flyway flyway = flyway(dataSource, settings);
             flyway.migrate();
             String version = currentVersion(flyway.info());
             new VaultHeader(settings.kdfIterations(), salt, keys.verifier()).write(header);
-            return new H2Vault(dataSource, version, Optional.empty());
+            return new H2Vault(lock, dataSource, version, Optional.empty());
         } catch (RuntimeException e) {
             deleteQuietly(database);
             deleteQuietly(header);
+            lock.close();
             throw e instanceof VaultException vault ? vault : new VaultException("The vault could not be created", e);
         } finally {
             keys.destroy();
@@ -102,6 +107,8 @@ public final class H2Vault implements AutoCloseable {
      * Opens the vault in the data folder. A wrong passphrase is refused before the database file
      * is opened. Pending migrations are applied after copying the database to
      * {@value #BACKUP_FOLDER}; if one fails, the vault is put back from that copy.
+     *
+     * @throws jobassistant.app.port.VaultInUseException if it is open already, here or in another process
      */
     public static H2Vault open(Path folder, char[] passphrase, VaultSettings settings) {
         Objects.requireNonNull(folder, "folder");
@@ -109,6 +116,17 @@ public final class H2Vault implements AutoCloseable {
         if (!exists(folder)) {
             throw new VaultNotFoundException(folder);
         }
+        // Before anything is read: the other process may be in the middle of an upgrade.
+        VaultLock lock = VaultLock.take(folder);
+        try {
+            return open(folder, passphrase, settings, lock);
+        } catch (RuntimeException e) {
+            lock.close();
+            throw e;
+        }
+    }
+
+    private static H2Vault open(Path folder, char[] passphrase, VaultSettings settings, VaultLock lock) {
         VaultHeader header = VaultHeader.read(folder.resolve(HEADER_FILE));
         PassphraseKeys keys = PassphraseKeys.derive(passphrase, header.salt(), header.iterations());
         try {
@@ -124,7 +142,7 @@ public final class H2Vault implements AutoCloseable {
                     backup = Optional.of(backUp(folder, dataSource, currentVersion(info)));
                     migrateOrRestore(folder, dataSource, flyway, backup.get());
                 }
-                return new H2Vault(dataSource, currentVersion(flyway.info()), backup);
+                return new H2Vault(lock, dataSource, currentVersion(flyway.info()), backup);
             } catch (FlywayException e) {
                 throw new VaultException("The vault could not be opened", e);
             }
@@ -159,6 +177,8 @@ public final class H2Vault implements AutoCloseable {
             statement.execute("SHUTDOWN");
         } catch (SQLException e) {
             throw new VaultException("The vault could not be closed", e);
+        } finally {
+            lock.close();
         }
     }
 

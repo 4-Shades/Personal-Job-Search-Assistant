@@ -88,14 +88,15 @@ class H2VaultIT {
 
         @Test
         @Tag("SRS-79")
-        @DisplayName("the vault keeps only its database and its header in the data folder")
+        @DisplayName("the vault keeps only its database, its header and an empty lock file in the data folder")
         void onlyVaultFiles() {
             try (H2Vault vault = H2Vault.create(folder, passphrase(), settings())) {
                 insertEvidence(vault.dataSource(), "Spring Boot");
             }
 
             assertThat(snapshot(folder).keySet())
-                    .containsExactlyInAnyOrder(H2Vault.DATABASE_FILE, H2Vault.HEADER_FILE);
+                    .containsExactlyInAnyOrder(H2Vault.DATABASE_FILE, H2Vault.HEADER_FILE, VaultLock.FILE);
+            assertThat(folder.resolve(VaultLock.FILE)).isEmptyFile();
         }
 
         @Test

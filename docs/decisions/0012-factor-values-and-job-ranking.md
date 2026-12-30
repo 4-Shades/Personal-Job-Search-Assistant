@@ -1,6 +1,6 @@
 # 0012: Factor values, ranking and corrections
 
-- **Status:** Proposed (needs the product owner's review: the SRS names the factors but not how to calculate them)
+- **Status:** Accepted by the product owner, 2026-12-30
 - **Date:** 2026-12-29
 - **Phase:** 16
 - **Requirements:** SRS-1, SRS-24, SRS-26 to SRS-33, SRS-69, SRS-70, SRS-71, SRS-75; V2, V7

@@ -49,7 +49,11 @@ public final class WorkflowsFixture {
     public static final String FEED = "https://feeds.example.com/jobs";
 
     public final MutableClock clock = new MutableClock(Instant.parse("2027-01-05T06:00:00Z"), ZoneOffset.UTC);
-    public final VaultSession vault = new FakeVaults().create(Path.of("data"), "correct horse".toCharArray());
+    public static final Path FOLDER = Path.of("data");
+    public static final String PASSPHRASE = "correct horse";
+
+    public final FakeVaults vaults = new FakeVaults();
+    public final VaultSession vault = vaults.create(FOLDER, PASSPHRASE.toCharArray());
     public final RecordingHttpGateway http = new RecordingHttpGateway();
     public final List<WorkflowRun> notified = new ArrayList<>();
     public final List<String> analyzed = new ArrayList<>();

@@ -100,6 +100,13 @@ class ArchitectureTest {
             .should().dependOnClassesThat().resideInAnyPackage("javafx.scene.web..", "javax.swing..")
             .because("a control that renders HTML could run what a listing contains");
 
+    /** SRS-62: a headless run starts no JavaFX, and has no way to act as the user. */
+    static final ArchRule ONLY_UI_USES_JAVAFX = noClasses()
+            .that().resideInAnyPackage("jobassistant.headless..", "jobassistant.wiring..", "jobassistant.app..",
+                    "jobassistant.infra..")
+            .should().dependOnClassesThat().resideInAnyPackage("javafx..", UI)
+            .because("the headless run must not start the interface or reach its approvals");
+
     private static JavaClasses production;
 
     @BeforeAll
@@ -159,6 +166,13 @@ class ArchitectureTest {
         void analysisReachesNoOtherUseCase() {
             ANALYSIS_REACHES_NO_OTHER_USE_CASE.check(production);
             DRAFTING_REACHES_NO_OTHER_USE_CASE.check(production);
+        }
+
+        @Test
+        @Tag("SRS-62")
+        @DisplayName("the headless run reaches neither JavaFX nor the interface")
+        void headlessHasNoInterface() {
+            ONLY_UI_USES_JAVAFX.check(production);
         }
 
         @Test

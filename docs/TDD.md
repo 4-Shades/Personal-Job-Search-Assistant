@@ -45,7 +45,7 @@ These are the replaceable parts named in SRS 1.3, plus the extra seams needed to
 | `DocumentExporter` | `DocxExporter`, `PdfExporter` | `CapturingExporter` | Export blocked on flagged claims |
 | `Clock` (date found, phase 12) | `Clock.systemDefaultZone()` | `Clock.fixed`, `SteppingClock` (one minute per read); `MutableClock` later | Date found in the user's zone; schedules, reminders, missed reminders |
 | `Notifier` (port done, phase 21) | A notice in the window (`AutomationViewModel`); `TrayNotifier`, `EmailNotifier` in phase 23 | A list of the failed runs in `WorkflowsFixture`; `RecordingNotifier` later | Failure and reminder notifications |
-| `VaultLock` | `FileChannelVaultLock` | `InMemoryVaultLock` | Single writer (V12) |
+| `Vaults` refusing a vault in use, `SkipNotices` (done, phase 22) | `VaultLock` inside `H2Vault`, `FileSkipNotices` | `FakeVaults.openElsewhere`, a list | Single writer (V12) |
 | `BrowserLauncher` | `DesktopBrowserLauncher` | `RecordingBrowserLauncher` | Manual submission opens the page |
 | `SubmissionChannel` | Portal integrations (Phase 3) | `RecordingSubmissionChannel` | Approval gate (V4), no double submission |
 | `OllamaHealth` | `OllamaHealthCheck` | `StubOllamaHealth` (up, down, model missing) | Setup guidance (V14) |
@@ -106,7 +106,7 @@ Note on 1.11: approval and submission are Phase 2 features, but SRS-92 requires 
 | Slice | Requirements | First failing test |
 |---|---|---|
 | 2.1 Scheduler (done, phase 21) | 20, 60 | `SchedulerTest.runsDueTaskOnceAfterMissedIntervals` |
-| 2.2 Single writer and headless | 62, 63 | `HeadlessRunnerTest.skipsAndLeavesNoticeWhenLocked` |
+| 2.2 Single writer and headless (done, phase 22) | 62, 63 | `HeadlessRunnerTest.skipsAndLeavesNoticeWhenLocked` |
 | 2.3 Workflow runs and retry (done, phase 21) | 64, 65 | `WorkflowRunTest.retryDoesNotResaveStoredJobs` |
 | 2.4 Packages and submission | 45–48, 50, 51 | `SubmitApplicationTest.refusesUnapprovedPackage` |
 | 2.5 Tracking | 52, 53 | `ApplicationStatusTest.historyKeepsEveryChangeWithDate` |
@@ -370,13 +370,13 @@ All checked in phase 13 (`DiscoverJobsTest`, `ManageSourcesTest`; decision 0009)
 
 - [x] a task due at 12:00 runs when the clock reaches 12:00 (SRS-20)
 - [x] several missed intervals produce one run at start (assumption A7)
-- [ ] a second process that cannot take the `VaultLock` writes nothing and records a skip notice (SRS-63)
-- [ ] the interface shows the skip notice on its next start or refresh
+- [x] a second process that cannot take the `VaultLock` writes nothing and records a skip notice (SRS-63)
+- [x] the interface shows the skip notice on its next start or refresh
 - [x] a run that fails records state Failed, time and error, and calls `Notifier` (SRS-64)
 - [x] retrying a run that stored 5 of 8 jobs stores only the other 3 (SRS-65)
-- [ ] the headless flag starts no JavaFX toolkit and exits with code 0 (SRS-62)
+- [x] the headless flag starts no JavaFX toolkit and exits with code 0 (SRS-62)
 
-The checked items are from phase 21 (`SchedulerTest`, `ScheduleTest`, `WorkflowRunTest`; decision 0017); the others come with phase 22. Added:
+The checked items are from phase 21 (`SchedulerTest`, `ScheduleTest`, `WorkflowRunTest`; decision 0017) and phase 22 (`HeadlessRunnerTest`, `HeadlessRunIT`, `AutomationViewModelTest`; decision 0018, rejected for now except the headless run itself). Added:
 
 - [x] a failed run is not repeated before the next interval
 - [x] a run for one job does not put off the scheduled run
@@ -384,6 +384,10 @@ The checked items are from phase 21 (`SchedulerTest`, `ScheduleTest`, `WorkflowR
 - [x] scheduled documents are written only for open jobs that score 70 or more and have none
 - [x] a run that was cut off is marked as failed at the next start, once
 - [x] ticks during a long run do not pile up, and nothing starts after the vault is locked (`AutomationViewModelTest`)
+- [x] without the right passphrase a headless run does nothing, does not wait, and leaves a notice (SRS-58)
+- [x] a run that failed without a window is reported at the next unlock
+- [x] skipped runs are announced once per reason and never hide a failed run
+- [x] the headless code reaches neither JavaFX nor the interface, so it cannot approve anything (`ArchitectureTest`)
 
 ### 6.10 Reminders and tracking (Phase 2)
 
@@ -425,7 +429,7 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `OllamaHealthCheckIT` (done, phase 8) | Against a local HTTP server: ready, model missing with installed models listed, nothing listening, HTTP error, a reply that is not Ollama's | 3, V14 |
 | `H2VaultsIT`, `JdbcSettingsRepositoryIT`, `PropertiesAppConfigStoreIT` (done, phase 8) | Vault errors map to the app's exceptions; Ollama settings round-trip in the vault; only the data folder is stored outside it | 2, 57, 58 |
 | `JdbcTargetsRepositoryIT` (done, phase 9) | Target roles and locations keep their order, arrangements round-trip, saving replaces (migration V3) | 30 |
-| `VaultLockIT` | Two JVMs: the second cannot take the lock and exits cleanly | 63, V12 |
+| `VaultLockIT`, `HeadlessRunIT` (done, phase 22) | An open vault cannot be opened again, and a refused passphrase or failed upgrade gives the lock back. In two processes: the second exits cleanly and writes nothing; a headless run loads no JavaFX class and listens on no port | 62, 63, 84, V8, V12 |
 | `PdfResumeImporterIT`, `DocxReportImporterIT` (done, phase 10) | Fixture files produce Inferred items with source; a damaged, empty, missing or unsupported file is rejected | 7, 10 |
 | `JdbcDocumentStoreIT` (done, phase 10) | Imported files are stored in the vault once per content hash (migration V4) | 79 |
 | `DocxExporterIT` (done, phase 19) | Export, then read back with POI; every claim and structured field is present, in order | 42, V1 |
@@ -438,7 +442,7 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `BgeEmbeddingModelIT` (done, phase 15) | The in-process embedding model works, and loading it contacts nothing, checked in a separate process with a control | 31, 86, V8 |
 | `EvidenceIndexRebuildIT`, `MatchStrengthIT` (done, phase 15) | 500 items are back in the index after unlock with the same results; match strength with the real model overstates nothing | 31, 38, 78, V2 |
 | `OllamaRequirementReaderIT` (done, phase 14) | What is sent to Ollama (schema, seed, no tools, bounded length), against a local server; refused connection, missing model, error and timeout mean unavailable | 3, 23, 25 |
-| `NoListeningPortIT` (done, phase 20; headless mode joins in phase 22) | The production application, started and unlocked in a process of its own, has no listening socket; a control process that listens is seen | 84, 91, V8 |
+| `NoListeningPortIT` (done, phase 20; the headless run is checked in `HeadlessRunIT`) | The production application, started and unlocked in a process of its own, has no listening socket; a control process that listens is seen | 84, 91, V8 |
 | `LogRedactionIT` (done, phase 20) | Import, analysis, generation and export in a process of its own, with failures on the way; nothing it prints and no file it writes shows the synthetic name, email, phone or resume text | 87 |
 | `CredentialStorageIT` (done, phase 11) | A saved token appears in the vault and in no file outside it | 85 |
 | `JdkHttpGatewayIT`, `JdbcCredentialStoreIT` (done, phase 11; no-redirect mode in phase 13) | Headers, status and UTF-8 body against a local server, no reply as a failure, and a redirect returned unfollowed for discovery; credentials saved, replaced and deleted (migration V5) | 84, 85 |
@@ -500,7 +504,7 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 | V9 Deletion | `DeleteAllDataIT` | integration |
 | V10 Performance | Section 8 and the `slow` UI tests | llm, ui |
 | V11 Encryption | `H2VaultIT`, `PlaintextScanIT` | integration |
-| V12 Single writer | `VaultLockIT`, `HeadlessRunnerTest`, unique constraints in 6.3 | integration, use case |
+| V12 Single writer | `VaultLockIT`, `HeadlessRunIT`, `HeadlessRunnerTest`, unique constraints in 6.3 | integration, use case |
 | V13 Missed reminders | `ReminderServiceTest` | use case |
 | V14 Ollama unavailable | `CheckOllamaTest`, `AnalyzeJobTest` | use case |
 | V15 Clean install | Manual checklist on a machine without a JDK | demonstration |

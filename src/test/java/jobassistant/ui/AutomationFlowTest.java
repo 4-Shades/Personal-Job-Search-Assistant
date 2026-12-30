@@ -7,6 +7,7 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
@@ -14,16 +15,19 @@ import javafx.scene.control.Labeled;
 import javafx.scene.control.TableView;
 import javafx.scene.input.KeyCode;
 import javafx.stage.Stage;
+import jobassistant.app.port.SkipNotice;
 import jobassistant.app.port.VaultSession;
 import jobassistant.domain.source.JobSourceEntry;
 import jobassistant.domain.source.SourceId;
 import jobassistant.domain.source.SourceKind;
 import jobassistant.infra.config.PropertiesAppConfigStore;
+import jobassistant.infra.vault.FileSkipNotices;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubOllamaHealth;
 import jobassistant.testfixtures.VaultFixture;
 import jobassistant.ui.automation.RunRow;
+import jobassistant.wiring.DiscoveryAdapters;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -38,6 +42,7 @@ import org.testfx.framework.junit5.Start;
 @Tag("ui")
 @Tag("SRS-20")
 @Tag("SRS-60")
+@Tag("SRS-63")
 @Tag("SRS-64")
 @Tag("SRS-65")
 @Tag("SRS-72")
@@ -91,7 +96,9 @@ class AutomationFlowTest {
                 .withAutomation(new AutomationAdapters((period, task) -> {
                     tick.set(task);
                     return () -> tick.set(null);
-                }, Runnable::run));
+                }, Runnable::run, new FileSkipNotices()));
+        new FileSkipNotices().leave(data, new SkipNotice(Instant.parse("2027-01-05T06:00:00Z"),
+                SkipNotice.Reason.ALREADY_OPEN));
         robot.interact(() -> new JobAssistantApp().start(stage, wiring));
         waitForFxEvents();
         Keys.tabTo(robot, stage, "#unlockPassphrase");
@@ -101,6 +108,10 @@ class AutomationFlowTest {
         robot.type(KeyCode.RIGHT, 5);
         waitForFxEvents();
 
+        assertThat(robot.lookup("#runNotice").queryAs(Labeled.class).getText())
+                .contains("was skipped", "the application was already open");
+        press(robot, "#dismissNotice");
+        assertThat(robot.lookup("#skippedRuns").queryAs(Labeled.class).getText()).contains("was skipped");
         press(robot, "#scheduleDiscovery");
         press(robot, "#saveSchedules");
 

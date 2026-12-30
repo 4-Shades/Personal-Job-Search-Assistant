@@ -10,6 +10,7 @@ public interface Vaults {
     VaultSession create(Path folder, char[] passphrase);
 
     /**
+     * @throws VaultInUseException         if it is open already, here or in another process (SRS-63)
      * @throws PassphraseRejectedException if the passphrase is wrong
      * @throws UpgradeFailedException      if a schema upgrade failed and the vault was put back
      */

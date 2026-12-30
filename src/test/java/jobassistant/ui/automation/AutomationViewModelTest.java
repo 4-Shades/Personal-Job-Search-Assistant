@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -12,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import jobassistant.app.port.SkipNotice;
 import jobassistant.app.workflow.RunRecorder;
 import jobassistant.app.workflow.WorkflowsFixture;
 import jobassistant.domain.workflow.Schedule;
@@ -32,9 +34,15 @@ class AutomationViewModelTest {
     private final List<Workflow> changed = new ArrayList<>();
     private Runnable tick = () -> { };
     private boolean stopped;
+    private final List<SkipNotice> left = new ArrayList<>();
 
     private AutomationViewModel open(Executor executor) {
         AutomationViewModel model = new AutomationViewModel(app.scheduler, app.workflows, app.recorder,
+                () -> {
+                    List<SkipNotice> taken = List.copyOf(left);
+                    left.clear();
+                    return taken;
+                },
                 (period, task) -> {
                     assertThat(period).isEqualTo(Duration.ofSeconds(30));
                     tick = task;
@@ -104,7 +112,7 @@ class AutomationViewModelTest {
 
         model.runNow(Workflow.DISCOVERY);
 
-        assertThat(model.notice().get()).startsWith("Job discovery failed at 06:00. ").contains("status 500");
+        assertThat(model.notice().get()).startsWith("Job discovery failed at 2027-01-05 06:00. ").contains("status 500");
         model.dismissNotice();
         assertThat(model.notice().get()).isEmpty();
         assertThat(model.canRetry().get()).isFalse();
@@ -132,6 +140,49 @@ class AutomationViewModelTest {
 
         assertThat(model.notice().get()).contains(RunRecorder.INTERRUPTED);
         assertThat(model.runs()).extracting(RunRow::state).containsExactly("Succeeded", "Failed");
+    }
+
+    @Test
+    @Tag("SRS-63")
+    @DisplayName("skipped headless runs are announced once per reason and counted in the tab, and never hide a failed run")
+    void skipped() {
+        left.add(new SkipNotice(Instant.parse("2027-01-05T05:00:00Z"), SkipNotice.Reason.ALREADY_OPEN));
+        AutomationViewModel model = open();
+        assertThat(model.notice().get()).isEqualTo(model.skipped().get()).isEqualTo("A scheduled run without a window"
+                + " was skipped at 2027-01-05 05:00, because the application was already open. It runs what is due"
+                + " itself.");
+
+        model.dismissNotice();
+        left.add(new SkipNotice(Instant.parse("2027-01-05T06:00:00Z"), SkipNotice.Reason.ALREADY_OPEN));
+        tick.run();
+        assertThat(model.notice().get()).as("announced already").isEmpty();
+        assertThat(model.skipped().get()).startsWith("2 scheduled runs").contains("the last at 2027-01-05 06:00");
+
+        app.source();
+        app.serverError(WorkflowsFixture.FEED);
+        model.runNow(Workflow.DISCOVERY);
+        left.add(new SkipNotice(Instant.parse("2027-01-05T07:00:00Z"), SkipNotice.Reason.NOT_UNLOCKED));
+        tick.run();
+        assertThat(model.notice().get()).startsWith("Job discovery failed");
+        model.dismissNotice();
+        tick.run();
+        assertThat(model.notice().get()).contains("the passphrase was missing or wrong");
+    }
+
+    @Test
+    @Tag("SRS-62")
+    @DisplayName("a run that failed while no window was open is reported when the vault is unlocked, until one succeeds")
+    void failedWhileClosed() {
+        app.source();
+        app.serverError(WorkflowsFixture.FEED);
+        WorkflowRun failed = app.workflows.run(Workflow.DISCOVERY, StartedBy.SCHEDULE);
+
+        assertThat(open().notice().get()).startsWith("Job discovery failed at 2027-01-05 06:00. ");
+
+        app.http.page(WorkflowsFixture.FEED, "application/rss+xml", WorkflowsFixture.rows(1, 2));
+        app.clock.advance(Duration.ofMinutes(1));
+        app.workflows.retry(failed);
+        assertThat(open().notice().get()).isEmpty();
     }
 
     @Test

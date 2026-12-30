@@ -8,12 +8,16 @@ import jobassistant.app.port.LlmUnavailableException;
 import jobassistant.infra.config.PropertiesAppConfigStore;
 import jobassistant.infra.document.DocumentFileReader;
 import jobassistant.infra.github.GitHubApiClient;
+import jobassistant.infra.vault.FileSkipNotices;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.testfixtures.HashEmbeddingModel;
 import jobassistant.testfixtures.NoDraftWriter;
 import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubOllamaHealth;
 import jobassistant.testfixtures.VaultFixture;
+import jobassistant.wiring.AnalysisAdapters;
+import jobassistant.wiring.DiscoveryAdapters;
+import jobassistant.wiring.MatchingAdapters;
 
 /**
  * Real vaults, config and document reader in temporary folders, a stub for Ollama, no file picked,
@@ -43,6 +47,6 @@ final class TestWiring {
                     throw new LlmUnavailableException("No model in this test", null);
                 }, new NoDraftWriter(), Set.of(), Runnable::run),
                 new MatchingAdapters(new HashEmbeddingModel(), Runnable::run),
-                new AutomationAdapters((period, task) -> () -> { }, Runnable::run));
+                new AutomationAdapters((period, task) -> () -> { }, Runnable::run, new FileSkipNotices()));
     }
 }

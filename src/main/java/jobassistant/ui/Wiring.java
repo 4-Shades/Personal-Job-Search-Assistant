@@ -18,6 +18,9 @@ import jobassistant.infra.http.JdkHttpGateway;
 import jobassistant.infra.llm.OllamaHealthCheck;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.infra.vault.VaultSettings;
+import jobassistant.wiring.AnalysisAdapters;
+import jobassistant.wiring.DiscoveryAdapters;
+import jobassistant.wiring.MatchingAdapters;
 
 /**
  * The composition root: which adapters the interface uses. Tests pass their own.

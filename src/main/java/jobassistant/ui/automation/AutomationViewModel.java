@@ -6,13 +6,16 @@ import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.concurrent.Executor;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ObjectProperty;
@@ -22,6 +25,7 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
 import jobassistant.app.port.Notifier;
+import jobassistant.app.port.SkipNotice;
 import jobassistant.app.workflow.RunRecorder;
 import jobassistant.app.workflow.Scheduler;
 import jobassistant.app.workflow.Workflows;
@@ -44,6 +48,8 @@ public final class AutomationViewModel implements Notifier {
     private final Scheduler scheduler;
     private final Workflows workflows;
     private final RunRecorder recorder;
+    private final Supplier<List<SkipNotice>> skipNotices;
+    private final SkipReport skips = new SkipReport(this::when);
     private final Ticker ticker;
     private final Executor executor;
     private final Executor fx;
@@ -56,19 +62,23 @@ public final class AutomationViewModel implements Notifier {
             () -> selected.get() != null && selected.get().run().hasFailed(), selected);
     private final ReadOnlyStringWrapper message = new ReadOnlyStringWrapper("");
     private final ReadOnlyStringWrapper notice = new ReadOnlyStringWrapper("");
+    private final ReadOnlyStringWrapper skipped = new ReadOnlyStringWrapper("");
     private final AtomicBoolean checking = new AtomicBoolean();
     private volatile boolean closed;
     private Runnable stopTicker = () -> { };
 
     /**
+     * @param skipNotices gives the notices of skipped headless runs, each once
      * @param executor runs the workflows, one after the other
      * @param changed  told on the interface thread when a run may have changed what that workflow saves
      */
-    public AutomationViewModel(Scheduler scheduler, Workflows workflows, RunRecorder recorder, Ticker ticker,
-            Executor executor, Executor fx, ZoneId zone, Consumer<Workflow> changed) {
+    public AutomationViewModel(Scheduler scheduler, Workflows workflows, RunRecorder recorder,
+            Supplier<List<SkipNotice>> skipNotices, Ticker ticker, Executor executor, Executor fx, ZoneId zone,
+            Consumer<Workflow> changed) {
         this.scheduler = Objects.requireNonNull(scheduler, "scheduler");
         this.workflows = Objects.requireNonNull(workflows, "workflows");
         this.recorder = Objects.requireNonNull(recorder, "recorder");
+        this.skipNotices = Objects.requireNonNull(skipNotices, "skipNotices");
         this.ticker = Objects.requireNonNull(ticker, "ticker");
         this.executor = Objects.requireNonNull(executor, "executor");
         this.fx = Objects.requireNonNull(fx, "fx");
@@ -82,7 +92,12 @@ public final class AutomationViewModel implements Notifier {
         Map<Workflow, Schedule> stored = scheduler.schedules();
         schedules.forEach(form -> form.show(stored.get(form.workflow())));
         refresh();
-        stopTicker = ticker.start(PERIOD, this::runDue);
+        reportFailedWhileClosed();
+        reportSkipped();
+        stopTicker = ticker.start(PERIOD, () -> {
+            reportSkipped();
+            runDue();
+        });
         runDue();
     }
 
@@ -114,7 +129,12 @@ public final class AutomationViewModel implements Notifier {
         return message.getReadOnlyProperty();
     }
 
-    /** The last failed run, until the user dismisses it; empty when there is none. */
+    /** The headless runs skipped since the vault was unlocked or while it was closed; empty if none. */
+    public ReadOnlyStringProperty skipped() {
+        return skipped.getReadOnlyProperty();
+    }
+
+    /** The last failed or skipped run, until the user dismisses it; empty when there is none. */
     public ReadOnlyStringProperty notice() {
         return notice.getReadOnlyProperty();
     }
@@ -155,6 +175,25 @@ public final class AutomationViewModel implements Notifier {
             message.set(failed.workflow().label() + ": started again.");
             start(() -> workflows.retry(failed));
         }
+    }
+
+    /** A headless run has no window to report in, so a workflow whose last run failed is reported here. */
+    private void reportFailedWhileClosed() {
+        Set<Workflow> seen = EnumSet.noneOf(Workflow.class);
+        recorder.latest(SHOWN).stream().filter(run -> run.job().isEmpty() && seen.add(run.workflow()))
+                .filter(run -> run.hasFailed() && run.startedBy() == StartedBy.SCHEDULE).findFirst()
+                .ifPresent(this::runFailed);
+    }
+
+    private void reportSkipped() {
+        List<SkipNotice> found = skipNotices.get();
+        fx.execute(() -> {
+            skips.add(found);
+            skipped.set(skips.summary());
+            if (notice.get().isEmpty()) {
+                skips.next().ifPresent(notice::set);
+            }
+        });
     }
 
     /** Checks at most once at a time: ticks during a long run would only pile up. */
@@ -202,7 +241,7 @@ public final class AutomationViewModel implements Notifier {
 
     @Override
     public void runFailed(WorkflowRun run) {
-        fx.execute(() -> notice.set(run.workflow().label() + " failed at " + time("HH:mm", run.startedAt()) + ". "
+        fx.execute(() -> notice.set(run.workflow().label() + " failed at " + when(run.startedAt()) + ". "
                 + run.message()));
     }
 
@@ -213,10 +252,10 @@ public final class AutomationViewModel implements Notifier {
         selected.set(chosen == null ? null : runs.stream().filter(row -> row.run().id().equals(chosen.id()))
                 .findFirst().orElse(null));
         schedules.forEach(form -> form.showNext(scheduler.next(form.workflow())
-                .map(next -> "Next run: " + time("yyyy-MM-dd HH:mm", next)).orElse("Off")));
+                .map(next -> "Next run: " + when(next)).orElse("Off")));
     }
 
-    private String time(String pattern, Instant when) {
-        return DateTimeFormatter.ofPattern(pattern, Locale.ROOT).withZone(zone).format(when);
+    private String when(Instant instant) {
+        return DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm", Locale.ROOT).withZone(zone).format(instant);
     }
 }

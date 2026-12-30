@@ -1,4 +1,4 @@
-package jobassistant.ui;
+package jobassistant.wiring;
 
 import java.util.Objects;
 import java.util.concurrent.Executor;

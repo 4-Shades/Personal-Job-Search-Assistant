@@ -1,14 +1,16 @@
 package jobassistant;
 
+import java.util.List;
 import javafx.application.Application;
+import jobassistant.headless.HeadlessApp;
 import jobassistant.ui.JobAssistantApp;
 
 /**
  * Entry point.
  *
  * <p>Kept separate from the JavaFX {@link Application} subclass so the application
- * can start from the class path, and so the headless run (SRS-62, phase 22) can be
- * added here without starting the JavaFX toolkit.
+ * can start from the class path, and so {@value HeadlessApp#FLAG} (SRS-62) starts no
+ * JavaFX toolkit.
  */
 public final class Launcher {
 
@@ -16,6 +18,10 @@ public final class Launcher {
     }
 
     public static void main(String[] args) {
+        if (List.of(args).contains(HeadlessApp.FLAG)) {
+            // Ends threads that would otherwise keep the process alive.
+            System.exit(HeadlessApp.run());
+        }
         Application.launch(JobAssistantApp.class, args);
     }
 }

@@ -58,6 +58,8 @@ public final class UnlockViewModel {
             switch (result) {
                 case UnlockResult.Unlocked unlocked -> onUnlocked.accept(unlocked.session());
                 case UnlockResult.WrongPassphrase wrong -> error.set("The passphrase is wrong");
+                case UnlockResult.InUse inUse -> error.set("The vault is already open in another window or in a"
+                        + " scheduled run. Close that window, or wait until the run ends, and unlock again.");
                 case UnlockResult.UpgradeFailed failed -> error.set("The vault upgrade failed. The vault was put back"
                         + " as it was, and a copy from before the upgrade is at " + failed.backup());
                 case UnlockResult.NeedsSetup needsSetup -> onNeedsSetup.run();

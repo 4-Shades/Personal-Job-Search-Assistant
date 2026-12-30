@@ -1,6 +1,6 @@
 # 0017: Scheduler and workflow runs
 
-- **Status:** Proposed (needs the product owner's review, above all when documents are written without being asked for)
+- **Status:** Accepted by the product owner, 2026-12-30
 - **Date:** 2026-12-30
 - **Phase:** 21
 - **Requirements:** SRS-20, SRS-60, SRS-64, SRS-65; assumption A7
@@ -29,6 +29,6 @@ After the vault was locked, work still running in the background could open the 
 
 ## Consequences
 
-- Nothing runs while the application is closed or the vault locked. Phase 22 adds runs from the Windows Task Scheduler.
+- Nothing runs while the application is closed or the vault locked. Phase 22 adds the headless run (decision 0018).
 - The run log is not shortened. The Automation tab shows the latest 200 runs.
 - The limits of 70 points and 3 jobs are first guesses; they are constants in `Workflows`.
