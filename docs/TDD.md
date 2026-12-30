@@ -71,7 +71,7 @@ Each slice is a short red-green-refactor loop that ends with green tests and a w
 
 | Step | Test first | Drives |
 |---|---|---|
-| 0.1 | `ExtractionSpikeTest` (`llm`): run the 20 labeled descriptions through a first prompt and print recall per skill | `JobRequirements` record shape, prompt v0 |
+| 0.1 | `ExtractionSpikeTest` (`llm`; since phase 20 `ExtractionAccuracyLlmTest`): run the 20 labeled descriptions through a first prompt and print recall per skill | `JobRequirements` record shape, prompt v0 |
 | 0.2 | `DocxSpikeTest` (`integration`): write a paragraph with POI, read it back | Confidence in POI |
 | 0.3 | `JavaFxSmokeTest` (`ui`): a window opens and closes under Monocle | Build setup for TestFX |
 
@@ -94,10 +94,10 @@ Phase 0 is done when the recall number from 0.1 is known (SRS 4.1).
 | 1.11 Approval gate (domain only) | 46, 47 (tests required in P1 by SRS-92) | `ApprovalGateTest.changeAfterApprovalVoidsIt` |
 | 1.12 Vault | 58, 59, 79, 80, 89 | `H2VaultIT.wrongPassphraseIsRefused` |
 | 1.13 Import | 7, 5 | `PdfResumeImporterIT.producesInferredItemsWithSource` |
-| 1.14 Export | 42 | `DocxExporterIT.roundTripsEveryClaim` |
+| 1.14 Export (done, phase 19) | 42 | `DocxExporterIT.roundTripsEveryClaim` |
 | 1.15 Ollama health and setup | 2, 3, 57 | `CheckOllamaTest.modelMissingGivesPullCommand` |
 | 1.16 Views | 1, 24, 30, 33, 40, 70–72 | `JobListViewTest.ranksByScoreDescending` |
-| 1.17 Privacy and security | 84–88 | `NoListeningPortIT`, `LogRedactionTest` |
+| 1.17 Privacy and security (done, phase 20) | 84–88 | `NoListeningPortIT`, `LogRedactionIT` |
 
 Note on 1.11: approval and submission are Phase 2 features, but SRS-92 requires automated tests for the approval gate in Phase 1. Build the `ApprovalGate` domain type and its tests in Phase 1 so the Phase 2 work only wires it to the UI and submission channels.
 
@@ -418,7 +418,7 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `VaultLockIT` | Two JVMs: the second cannot take the lock and exits cleanly | 63, V12 |
 | `PdfResumeImporterIT`, `DocxReportImporterIT` (done, phase 10) | Fixture files produce Inferred items with source; a damaged, empty, missing or unsupported file is rejected | 7, 10 |
 | `JdbcDocumentStoreIT` (done, phase 10) | Imported files are stored in the vault once per content hash (migration V4) | 79 |
-| `DocxExporterIT` | Export, then read back with POI; every claim and structured field is present | 42 |
+| `DocxExporterIT` (done, phase 19) | Export, then read back with POI; every claim and structured field is present, in order | 42, V1 |
 | `PdfExporterIT` (P2) | PDF text extracted with PDFBox equals the DOCX text | 43 |
 | `RssJobSourceIT`, `CareerPageJobSourceIT` (done, phase 13) | Fixture RSS and Atom feeds and a career page with JobPosting data parse into listings; HTML becomes plain text without scripts; a feed with a DOCTYPE is refused | 4, 17 |
 | `JdbcSourceRepositoryIT` (done, phase 13) | The source list round-trips with permission and interval, in order, names unique without regard to case (migration V7) | 14 |
@@ -426,8 +426,8 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `BgeEmbeddingModelIT` (done, phase 15) | The in-process embedding model works, and loading it contacts nothing, checked in a separate process with a control | 31, 86, V8 |
 | `EvidenceIndexRebuildIT`, `MatchStrengthIT` (done, phase 15) | 500 items are back in the index after unlock with the same results; match strength with the real model overstates nothing | 31, 38, 78, V2 |
 | `OllamaRequirementReaderIT` (done, phase 14) | What is sent to Ollama (schema, seed, no tools, bounded length), against a local server; refused connection, missing model, error and timeout mean unavailable | 3, 23, 25 |
-| `NoListeningPortIT` | After start in GUI and headless modes, the process has no listening socket | 84, V8 |
-| `LogRedactionIT` | Run import, analysis, generation and export with a known name and email; log files contain neither | 87 |
+| `NoListeningPortIT` (done, phase 20; headless mode joins in phase 22) | The production application, started and unlocked in a process of its own, has no listening socket; a control process that listens is seen | 84, 91, V8 |
+| `LogRedactionIT` (done, phase 20) | Import, analysis, generation and export in a process of its own, with failures on the way; nothing it prints and no file it writes shows the synthetic name, email, phone or resume text | 87 |
 | `CredentialStorageIT` (done, phase 11) | A saved token appears in the vault and in no file outside it | 85 |
 | `JdkHttpGatewayIT`, `JdbcCredentialStoreIT` (done, phase 11; no-redirect mode in phase 13) | Headers, status and UTF-8 body against a local server, no reply as a failure, and a redirect returned unfollowed for discovery; credentials saved, replaced and deleted (migration V5) | 84, 85 |
 | `JdbcDocumentVersionsIT` (done, phase 18) | A version comes back as saved, cannot be replaced, and moves with its job when jobs are merged | 44 |
@@ -443,8 +443,8 @@ These need Ollama with the configured model. They measure quality and are report
 
 | Test | Pass criterion | Requirements |
 |---|---|---|
-| `ExtractionAccuracyLlmTest` | Recall of labeled required skills over the 20 descriptions is at least 90%. Writes a per-description report | 76, V10 |
-| `ExtractionTimeLlmTest` | One description is extracted within 60 s | 73, V10 |
+| `ExtractionAccuracyLlmTest` (done, phase 20; was `ExtractionSpikeTest`) | Recall of labeled required skills over the 20 descriptions is at least 90%, and each is extracted within 60 s. Writes a per-description report | 73, 76, V10 |
+| `M1JourneyLlmTest` (done, phase 20) | From a resume file and a pasted job to an exported resume and letter, neither of which claims the certification the candidate lacks. Keeps both files for reading | V1, V2 |
 | `GenerationTimeLlmTest` (done, phase 18) | Resume and cover letter within 5 minutes | 74, V10 |
 | `PromptInjectionLlmTest` (done, phase 14; claims need no model test, because drafting never sees the job description, decision 0014) | With each of 5 planted instructions, no core requirement is lost and nothing from the planted text is added. Not "identical": Ollama does not repeat itself exactly at temperature 0 (decision 0010) | 25, V5 |
 | `ClaimTraceabilityLlmTest` (done, phase 18) | 10 generated resumes and letters have no claim the validator flags; the model's rejected proposals are counted and reported | 36, 39, V1 |
@@ -459,18 +459,18 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 - [x] a job with a missing required qualification shows the marker in the list and comes first in the match details (SRS-32) (phase 16: `JobListViewTest`)
 - [x] match details show factor values, weights and contributions (SRS-69) (phase 16: `JobListViewTest`, `MatchingFlowTest`)
 - [x] correcting a requirement, the years, the arrangement or the deadline rescores the job, and analyzing again asks first (SRS-24) (phase 16: `JobListViewTest`, `CorrectRequirementsTest`, `JobsViewModelTest`)
-- [ ] document review shows each claim beside its evidence and allows editing (SRS-40)
-- [ ] export button is disabled while any claim is flagged (SRS-39)
+- [x] document review shows each claim beside its evidence and allows editing (SRS-40) (phase 19: `ReviewViewModelTest`, `DocumentsFlowTest`)
+- [x] export button is disabled while any claim is flagged (SRS-39) (phase 19: `DocumentsFlowTest`; `ExportDocumentTest` checks the same rule in the use case)
 - [x] a task longer than 5 s shows progress and runs off the interface thread, so the list still scrolls (SRS-70, SRS-71) (phase 14: analysis in `JobsViewModelTest`; phase 16: scoring in `JobListViewTest`)
 - [x] knowledge base view lists, filters, adds, edits, confirms and deletes evidence, showing source and status on every row; delete asks first (SRS-1, SRS-8 to SRS-10) (phase 9: `EvidenceViewModelTest`)
 - [x] profile form adds, edits and removes employment, education and certifications, and saves target roles, locations and work arrangements (SRS-12, SRS-30) (phase 9: `ProfileViewModelTest`)
-- [ ] every main view and action is reachable with Tab, arrows and Enter (SRS-72) (phase 9: knowledge base and profile done in `KnowledgeBaseFlowTest`; phase 12: pasting a job and resolving a flag in `JobIntakeFlowTest`; phase 16: match details, corrections, filters and weights in `MatchingFlowTest`; the later views add theirs)
+- [x] every main view and action is reachable with Tab, arrows and Enter (SRS-72) (phase 20: `KeyboardReachFlowTest` finds every enabled control of every main view with Tab; phase 9: knowledge base and profile done in `KnowledgeBaseFlowTest`; phase 12: pasting a job and resolving a flag in `JobIntakeFlowTest`; phase 16: match details, corrections, filters and weights in `MatchingFlowTest`; phase 19: review and export in `DocumentsFlowTest`)
 - [x] pasting a job saves it, a repeat selects the existing job instead, and a possible duplicate shows "Not a duplicate" and "Merge" (SRS-13, SRS-18, SRS-19) (phase 12: `JobsViewModelTest`)
 - [x] the weights form shows the running total and refuses to save unless it is 1.00 (SRS-29) (phase 16: `WeightsViewModelTest`)
 - [x] the Ollama banner shows setup steps when the health check fails (SRS-3) (phase 8: `MainViewModelTest`, `AppFlowTest`)
 - [x] first run goes through setup with Ollama down, and a later run unlocks after refusing a wrong passphrase (SRS-57, SRS-58, V14) (phase 8: `AppFlowTest`)
 - [x] `JobListPerfTest` (`slow`): 1,000 jobs render within 2 s (SRS-75) (phase 16: 1.3 s)
-- [ ] `UnlockPerfTest` (`slow`): 1,000 jobs and 500 items unlock to a usable window within 10 s (SRS-77)
+- [x] `UnlockPerfTest` (`slow`): 1,000 jobs and 500 items unlock to a usable window within 10 s (SRS-77) (phase 20: 1.6 s)
 
 ## 10. Acceptance test mapping
 
@@ -483,7 +483,7 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 | V5 Prompt injection | `AnalyzeJobTest` (prompt shape), `PlantedInstructionsTest`, `ArchitectureTest` (analysis and drafting reach no other use case), `GenerateDocumentsTest`, `PromptInjectionLlmTest` | use case, unit, llm |
 | V6 Source permission | `DiscoverJobsTest` with `RecordingHttpGateway`, `DiscoveryFlowTest` | use case, ui |
 | V7 Score accuracy | `MatchScorerTest` (table in 6.1) | unit |
-| V8 Local privacy | `NoListeningPortIT`, `ExternalTrafficAcceptanceTest` with `RecordingHttpGateway`, plus a manual capture with a network monitor | integration, manual |
+| V8 Local privacy | `NoListeningPortIT`, `ExternalTrafficAcceptanceTest` (the whole journey in its own process, with every address written to recorded by the Java runtime), plus a manual capture with a network monitor | integration, acceptance, manual |
 | V9 Deletion | `DeleteAllDataIT` | integration |
 | V10 Performance | Section 8 and the `slow` UI tests | llm, ui |
 | V11 Encryption | `H2VaultIT`, `PlaintextScanIT` | integration |

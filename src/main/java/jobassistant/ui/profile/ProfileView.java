@@ -78,6 +78,17 @@ public final class ProfileView {
         error.textProperty().bind(model.error());
         error.setStyle("-fx-text-fill: #a4262c;");
 
+        GridPane contact = new GridPane();
+        contact.setHgap(8);
+        contact.setVgap(6);
+        row(contact, 0, "contactName", "Full name", model.fullName(), model::saveContact);
+        row(contact, 1, "contactEmail", "Email", model.email(), model::saveContact);
+        row(contact, 2, "contactPhone", "Phone", model.phone(), model::saveContact);
+        row(contact, 3, "contactLocation", "Location", model.address(), model::saveContact);
+        Label contactMessage = new Label();
+        contactMessage.setId("contactMessage");
+        contactMessage.textProperty().bind(model.contactMessage());
+
         TextArea roles = lines("targetRoles", model.roles());
         TextArea locations = lines("targetLocations", model.locations());
         HBox ticks = new HBox(12);
@@ -115,6 +126,9 @@ public final class ProfileView {
 
         VBox content = new VBox(8,
                 suggestionBox,
+                heading("Contact details"),
+                new Label("Shown at the top of your documents. Never given to the language model."),
+                contact, new HBox(8, button("saveContact", "Save contact details", model::saveContact), contactMessage),
                 heading("Work history, education and certifications"),
                 new Label("Only you can change these. Imports offer them as suggestions."),
                 list, form, new HBox(8, add, save, remove, newField), error,
@@ -136,6 +150,16 @@ public final class ProfileView {
             Runnable onEnter) {
         Label caption = new Label();
         caption.textProperty().bind(label);
+        row(form, index, id, caption, value, onEnter);
+    }
+
+    private static void row(GridPane form, int index, String id, String label, StringProperty value,
+            Runnable onEnter) {
+        row(form, index, id, new Label(label), value, onEnter);
+    }
+
+    private static void row(GridPane form, int index, String id, Label caption, StringProperty value,
+            Runnable onEnter) {
         TextField field = new TextField();
         field.setId(id);
         field.setPrefColumnCount(30);

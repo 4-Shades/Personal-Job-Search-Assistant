@@ -6,6 +6,7 @@ import java.util.concurrent.Executor;
 import jobassistant.app.analysis.AnalyzeJob;
 import jobassistant.app.discovery.DiscoverJobs;
 import jobassistant.app.discovery.ManageSources;
+import jobassistant.app.document.ExportDocument;
 import jobassistant.app.document.GenerateDocuments;
 import jobassistant.app.document.ManageDocuments;
 import jobassistant.app.github.ImportRepositories;
@@ -23,6 +24,7 @@ import jobassistant.app.port.GitHubClient;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.setup.CheckOllama;
 import jobassistant.app.setup.ManageOllamaSettings;
+import jobassistant.infra.document.DocxExporter;
 import jobassistant.infra.index.InMemoryEvidenceIndex;
 import jobassistant.ui.AnalysisAdapters;
 import jobassistant.ui.Async;
@@ -102,8 +104,9 @@ public final class MainViewModel {
         ManageDocuments versions = new ManageDocuments(session.transactions(), session.documentVersions(),
                 session.jobs(), session.evidence(), session.profile(), analysis.technologies(), clock);
         this.documents = new DocumentsViewModel(new GenerateDocuments(session.transactions(), session.jobs(),
-                session.settings(), matchEvidence, versions, analysis.writer()), versions, jobs.selected(),
-                analysis.executor(), fx, clock.getZone());
+                session.settings(), matchEvidence, versions, analysis.writer()), versions,
+                new ExportDocument(versions, new DocxExporter()), jobs.selected(), analysis.executor(), background, fx,
+                clock.getZone());
         this.weights = new WeightsViewModel(new ManageWeights(session.transactions(), session.settings()),
                 this::rescoreJobs);
         this.sources = new SourcesViewModel(new ManageSources(session.transactions(), session.sources()),
@@ -177,8 +180,12 @@ public final class MainViewModel {
         return "Vault: " + session.dataFolder();
     }
 
-    /** Locks the vault. */
+    /** Saves document changes that are in no version yet, and locks the vault. */
     public void close() {
-        session.close();
+        try {
+            documents.close();
+        } finally {
+            session.close();
+        }
     }
 }

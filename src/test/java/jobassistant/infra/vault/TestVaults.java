@@ -2,7 +2,6 @@ package jobassistant.infra.vault;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
@@ -20,6 +19,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Stream;
 import javax.sql.DataSource;
+import jobassistant.testfixtures.FileScan;
 
 /** Helpers for the vault tests. Fast key stretching, and raw SQL until repositories exist. */
 final class TestVaults {
@@ -129,22 +129,7 @@ final class TestVaults {
 
     /** Files under the folder whose bytes contain the phrase as UTF-8, UTF-16LE or UTF-16BE. */
     static List<Path> filesContaining(Path folder, String phrase) {
-        List<byte[]> needles = List.of(
-                phrase.getBytes(StandardCharsets.UTF_8),
-                phrase.getBytes(StandardCharsets.UTF_16LE),
-                phrase.getBytes(StandardCharsets.UTF_16BE));
-        try (Stream<Path> files = Files.walk(folder)) {
-            List<Path> found = new ArrayList<>();
-            for (Path file : files.filter(Files::isRegularFile).toList()) {
-                byte[] bytes = Files.readAllBytes(file);
-                if (needles.stream().anyMatch(needle -> indexOf(bytes, needle) >= 0)) {
-                    found.add(file);
-                }
-            }
-            return found;
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
-        }
+        return FileScan.filesContaining(folder, phrase);
     }
 
     /** A data folder holding the header and the given backup as its database, to open it alone. */
@@ -157,19 +142,6 @@ final class TestVaults {
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-    }
-
-    private static int indexOf(byte[] haystack, byte[] needle) {
-        outer:
-        for (int i = 0; i <= haystack.length - needle.length; i++) {
-            for (int j = 0; j < needle.length; j++) {
-                if (haystack[i + j] != needle[j]) {
-                    continue outer;
-                }
-            }
-            return i;
-        }
-        return -1;
     }
 
     private static String sha256(byte[] bytes) {

@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Executor;
 import javafx.beans.property.SimpleObjectProperty;
+import jobassistant.app.document.ExportDocument;
 import jobassistant.app.document.GenerateDocuments;
 import jobassistant.app.document.ManageDocuments;
 import jobassistant.app.matching.MatchEvidence;
@@ -67,7 +68,8 @@ class DocumentsViewModelTest {
         return new DocumentsViewModel(new GenerateDocuments(vault.transactions(), vault.jobs(), vault.settings(),
                 new MatchEvidence(vault.transactions(), vault.evidence(),
                         new InMemoryEvidenceIndex(new HashEmbeddingModel())), manage, writer),
-                manage, selectedJob, background, Runnable::run, MANILA);
+                manage, new ExportDocument(manage, lines -> new byte[0]), selectedJob, background, Runnable::run,
+                Runnable::run, MANILA);
     }
 
     private static DraftWriter scripted(String... replies) {
@@ -101,8 +103,8 @@ class DocumentsViewModelTest {
                 + " more than your evidence and was not used.");
         assertThat(model.versions()).extracting(VersionRow::label).containsExactlyInAnyOrder(
                 "Cover letter, version 1, 2026-12-30 07:30", "Resume, version 1, 2026-12-30 07:30");
-        assertThat(model.lines()).containsExactly("Projects", "- Built a REST API");
-        assertThat(model.checkText().get()).isEqualTo("Every claim is supported by Verified evidence.");
+        assertThat(model.review().lines()).extracting(ReviewLine::text).containsExactly("Projects", "Built a REST API");
+        assertThat(model.review().checkText().get()).startsWith("Every claim is supported by Verified evidence.");
     }
 
     @Test
@@ -116,9 +118,9 @@ class DocumentsViewModelTest {
 
         model.refresh();
 
-        assertThat(model.lines()).containsExactly("Projects", "- Built a REST API",
-                "    Not supported: Linked evidence was deleted");
-        assertThat(model.checkText().get()).isEqualTo("Not supported: 1 of 1 claim.");
+        assertThat(model.review().lines()).extracting(ReviewLine::check).containsExactly("",
+                "Not supported: Linked evidence was deleted");
+        assertThat(model.review().checkText().get()).startsWith("Not supported: 1 of 1 claim.");
     }
 
     @Test
@@ -136,7 +138,7 @@ class DocumentsViewModelTest {
 
         selectedJob.set(row(aJob().title("Other").build()));
         assertThat(model.versions()).isEmpty();
-        assertThat(model.lines()).isEmpty();
+        assertThat(model.review().lines()).isEmpty();
     }
 
     @Test

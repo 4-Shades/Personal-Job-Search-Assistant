@@ -70,7 +70,7 @@ public class JobAssistantApp extends Application {
         main = new MainViewModel(session, new CheckOllama(wiring.health()), wiring.documentReader(),
                 wiring.github(), wiring.clock(), wiring.discovery(), wiring.analysis(), wiring.matching(),
                 wiring.background(), wiring.fx());
-        show(new MainView(main, wiring.importPicker()).root());
+        show(new MainView(main, wiring.importPicker(), wiring.savePicker()).root());
         main.start();
     }
 

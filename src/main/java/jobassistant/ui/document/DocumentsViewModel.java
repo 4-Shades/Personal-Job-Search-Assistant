@@ -1,12 +1,9 @@
 package jobassistant.ui.document;
 
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.Executor;
-import java.util.stream.Collectors;
 import javafx.beans.binding.Bindings;
 import javafx.beans.binding.BooleanBinding;
 import javafx.beans.property.ObjectProperty;
@@ -18,16 +15,11 @@ import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.value.ObservableValue;
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
+import jobassistant.app.document.ExportDocument;
 import jobassistant.app.document.GenerateDocuments.Step;
 import jobassistant.app.document.GenerateDocuments;
 import jobassistant.app.document.GenerationOutcome;
 import jobassistant.app.document.ManageDocuments;
-import jobassistant.domain.document.ClaimCheck;
-import jobassistant.domain.document.ClaimId;
-import jobassistant.domain.document.ClaimProblem;
-import jobassistant.domain.document.DocumentKind;
-import jobassistant.domain.document.DocumentOutline;
-import jobassistant.domain.document.DocumentReview;
 import jobassistant.domain.document.DocumentVersion;
 import jobassistant.domain.document.DocumentVersionId;
 import jobassistant.domain.job.JobId;
@@ -36,8 +28,8 @@ import jobassistant.ui.jobs.JobRow;
 
 /**
  * The Documents tab: generates a resume and cover letter for the job selected in the Jobs tab in the
- * background (SRS-34, SRS-35, SRS-70), and shows each saved version with its unsupported claims
- * (SRS-39, SRS-44).
+ * background (SRS-34, SRS-35, SRS-70), lists the saved versions (SRS-44) and opens the selected one
+ * for {@link ReviewViewModel review}.
  */
 public final class DocumentsViewModel {
 
@@ -50,8 +42,7 @@ public final class DocumentsViewModel {
     private final ReadOnlyStringWrapper jobText = new ReadOnlyStringWrapper("");
     private final ObservableList<VersionRow> versions = FXCollections.observableArrayList();
     private final ObjectProperty<VersionRow> selected = new SimpleObjectProperty<>();
-    private final ObservableList<String> lines = FXCollections.observableArrayList();
-    private final ReadOnlyStringWrapper checkText = new ReadOnlyStringWrapper("");
+    private final ReviewViewModel review;
     private final ReadOnlyBooleanWrapper generating = new ReadOnlyBooleanWrapper();
     private final ReadOnlyStringWrapper message = new ReadOnlyStringWrapper("");
     private final BooleanBinding canGenerate;
@@ -60,19 +51,21 @@ public final class DocumentsViewModel {
     /**
      * @param job        the job selected in the Jobs tab, or null
      * @param background runs the model, one call at a time
+     * @param files      writes exported files
      */
-    public DocumentsViewModel(GenerateDocuments generate, ManageDocuments manage, ObservableValue<JobRow> job,
-            Executor background, Executor fx, ZoneId zone) {
+    public DocumentsViewModel(GenerateDocuments generate, ManageDocuments manage, ExportDocument exporter,
+            ObservableValue<JobRow> job, Executor background, Executor files, Executor fx, ZoneId zone) {
         this.generate = Objects.requireNonNull(generate, "generate");
         this.manage = Objects.requireNonNull(manage, "manage");
         this.job = Objects.requireNonNull(job, "job");
         this.background = Objects.requireNonNull(background, "background");
         this.fx = Objects.requireNonNull(fx, "fx");
         this.zone = Objects.requireNonNull(zone, "zone");
+        this.review = new ReviewViewModel(manage, exporter, saved -> showVersions(saved.id()), files, fx);
         this.canGenerate = Bindings.createBooleanBinding(() -> job.getValue() != null && !generating.get(), job,
                 generating);
         job.addListener((observable, old, row) -> showJob(row));
-        selected.addListener((observable, old, row) -> showVersion());
+        selected.addListener((observable, old, row) -> showVersion(row));
         showJob(job.getValue());
     }
 
@@ -90,14 +83,9 @@ public final class DocumentsViewModel {
         return selected;
     }
 
-    /** The selected version's lines, each unsupported claim followed by the reasons. */
-    public ObservableList<String> lines() {
-        return lines;
-    }
-
-    /** Whether every claim of the selected version is supported. */
-    public ReadOnlyStringProperty checkText() {
-        return checkText.getReadOnlyProperty();
+    /** The review of the selected version. */
+    public ReviewViewModel review() {
+        return review;
     }
 
     public ReadOnlyBooleanProperty generating() {
@@ -138,7 +126,12 @@ public final class DocumentsViewModel {
 
     /** Checks the shown version again, after evidence or the profile changed. */
     public void refresh() {
-        showVersion();
+        review.refresh();
+    }
+
+    /** Saves changes the user made but did not save, before the vault is locked. */
+    public void close() {
+        review.saveAll();
     }
 
     private void showJob(JobRow row) {
@@ -162,34 +155,8 @@ public final class DocumentsViewModel {
                 .orElse(versions.isEmpty() ? null : versions.getFirst()));
     }
 
-    private void showVersion() {
-        if (selected.get() == null) {
-            lines.clear();
-            checkText.set("");
-            return;
-        }
-        DocumentVersion version = selected.get().version();
-        DocumentReview review = manage.review(version);
-        Map<ClaimId, ClaimCheck> flagged = review.flagged().stream()
-                .collect(Collectors.toMap(check -> check.claim().id(), check -> check));
-        List<String> shown = new ArrayList<>();
-        for (DocumentOutline.Line line : DocumentOutline.of(version.body())) {
-            shown.add(isBullet(version, line) ? "- " + line.text() : line.text());
-            line.claim().map(flagged::get).ifPresent(check -> shown.add("    Not supported: "
-                    + check.problems().stream().map(ClaimProblem::message).collect(Collectors.joining("; "))));
-        }
-        lines.setAll(shown);
-        String fields = review.missingFields().isEmpty() ? ""
-                : " Your profile changed since: " + review.missingFields().size()
-                        + " of its entries here are no longer in it.";
-        int claims = review.claims().size();
-        checkText.set((flagged.isEmpty() ? "Every claim is supported by Verified evidence."
-                : "Not supported: " + flagged.size() + " of " + claims + (claims == 1 ? " claim." : " claims.")) + fields);
-    }
-
-    /** A resume's claims are bullets; a letter's are sentences. */
-    private static boolean isBullet(DocumentVersion version, DocumentOutline.Line line) {
-        return version.kind() == DocumentKind.RESUME && line.kind() == DocumentOutline.LineKind.CLAIM;
+    private void showVersion(VersionRow row) {
+        review.show(row == null ? null : row.version(), job.getValue() == null ? "" : name(job.getValue()));
     }
 
     private static String describe(Step step, String job) {

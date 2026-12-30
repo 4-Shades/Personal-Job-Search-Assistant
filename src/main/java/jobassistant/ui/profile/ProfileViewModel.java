@@ -26,6 +26,7 @@ import jobassistant.domain.UserEdit;
 import jobassistant.domain.job.WorkArrangement;
 import jobassistant.domain.profile.CandidateProfile;
 import jobassistant.domain.profile.Certification;
+import jobassistant.domain.profile.ContactDetails;
 import jobassistant.domain.profile.Education;
 import jobassistant.domain.profile.Employment;
 import jobassistant.domain.profile.JobTargets;
@@ -86,6 +87,11 @@ public final class ProfileViewModel {
     private final StringProperty start = new SimpleStringProperty("");
     private final StringProperty end = new SimpleStringProperty("");
     private final StringProperty error = new SimpleStringProperty("");
+    private final StringProperty fullName = new SimpleStringProperty("");
+    private final StringProperty email = new SimpleStringProperty("");
+    private final StringProperty phone = new SimpleStringProperty("");
+    private final StringProperty address = new SimpleStringProperty("");
+    private final StringProperty contactMessage = new SimpleStringProperty("");
     private final StringProperty roles = new SimpleStringProperty("");
     private final StringProperty locations = new SimpleStringProperty("");
     private final Map<WorkArrangement, BooleanProperty> arrangements = new EnumMap<>(WorkArrangement.class);
@@ -111,6 +117,12 @@ public final class ProfileViewModel {
 
     public void load() {
         show(manage.profile());
+        ContactDetails contact = manage.contact();
+        fullName.set(contact.fullName());
+        email.set(contact.email());
+        phone.set(contact.phone());
+        address.set(contact.location());
+        contactMessage.set("");
         JobTargets targets = manage.targets();
         roles.set(String.join("\n", targets.roles()));
         locations.set(String.join("\n", targets.locations()));
@@ -164,6 +176,39 @@ public final class ProfileViewModel {
 
     public StringProperty error() {
         return error;
+    }
+
+    /** The name at the top of exported documents. */
+    public StringProperty fullName() {
+        return fullName;
+    }
+
+    public StringProperty email() {
+        return email;
+    }
+
+    public StringProperty phone() {
+        return phone;
+    }
+
+    /** Where the user lives, as documents show it. */
+    public StringProperty address() {
+        return address;
+    }
+
+    public StringProperty contactMessage() {
+        return contactMessage;
+    }
+
+    public void saveContact() {
+        try {
+            manage.saveContact(new ContactDetails(fullName.get(), email.get(), phone.get(), address.get()),
+                    UserEdit.fromUserAction());
+            contactMessage.set("Contact details saved");
+            changed.run();
+        } catch (IllegalArgumentException e) {
+            contactMessage.set(e.getMessage());
+        }
     }
 
     public StringProperty roles() {

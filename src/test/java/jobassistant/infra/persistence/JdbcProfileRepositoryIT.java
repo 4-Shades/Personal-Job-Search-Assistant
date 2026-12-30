@@ -7,6 +7,7 @@ import java.nio.file.Path;
 import java.time.YearMonth;
 import jobassistant.domain.profile.CandidateProfile;
 import jobassistant.domain.profile.Certification;
+import jobassistant.domain.profile.ContactDetails;
 import jobassistant.domain.profile.Education;
 import jobassistant.domain.profile.Employment;
 import jobassistant.infra.vault.H2Vault;
@@ -86,5 +87,18 @@ class JdbcProfileRepositoryIT {
 
         assertThat(load()).isEqualTo(changed);
         assertThat(load().certifications()).isEmpty();
+    }
+
+    @Test
+    @Tag("SRS-42")
+    @DisplayName("contact details are empty at first, come back as saved, and are replaced by the next save")
+    void contact() {
+        assertThat(transactions.inTransaction(repository::loadContact)).isEqualTo(ContactDetails.none());
+        ContactDetails later = new ContactDetails("Juan Dela Cruz", "juan@example.com", "", "Peñafrancia");
+
+        transactions.run(() -> repository.saveContact(new ContactDetails("Juan", "", "0900", "")));
+        transactions.run(() -> repository.saveContact(later));
+
+        assertThat(transactions.inTransaction(repository::loadContact)).isEqualTo(later);
     }
 }

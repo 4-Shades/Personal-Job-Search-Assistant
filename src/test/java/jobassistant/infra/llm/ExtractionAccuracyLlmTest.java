@@ -30,19 +30,22 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
- * Extraction spike (TDD.md slice 0.1): measures how well the local model extracts
- * requirements from the labeled sample, before and after the deterministic
- * post-processing (grounding check, text fields, technology dictionary). It
- * reports and does not gate.
+ * Measures how well and how fast the local model extracts requirements from the
+ * labeled sample, before and after the deterministic post-processing (grounding
+ * check, text fields, technology dictionary). It began as the extraction spike of
+ * phase 3, which reported only; since phase 20 it fails when a target is missed.
  *
  * <p>Run with {@code mvnw test -Pllm}. Options: {@code -Dollama.model=qwen2.5:3b},
  * {@code -Dprompt.version=v0}, {@code -Dollama.baseUrl=...},
  * {@code -Djobs.dir=path/to/real/sample}. The report and the raw model output go
- * to {@code target/extraction-spike/}.
+ * to {@code target/extraction-accuracy/}.
  */
 @Tag("llm")
-@DisplayName("Extraction spike")
-class ExtractionSpikeTest {
+@Tag("SRS-73")
+@Tag("SRS-76")
+@Tag("V10")
+@DisplayName("Extraction accuracy and time")
+class ExtractionAccuracyLlmTest {
 
     /** "Retry up to two times" (SRS-23, assumption A3): 3 attempts in total. */
     private static final int MAX_ATTEMPTS = 3;
@@ -59,7 +62,7 @@ class ExtractionSpikeTest {
     }
 
     @Test
-    @DisplayName("measures recall and time on the labeled sample")
+    @DisplayName("at least 90% of required skills are found, and each description takes at most 60 s")
     void measure() throws IOException {
         OllamaSettings settings = OllamaSettings.fromSystemProperties();
         ExtractionPrompt prompt = ExtractionPrompt.load(System.getProperty("prompt.version", ExtractionPrompt.VERSION));
@@ -81,7 +84,7 @@ class ExtractionSpikeTest {
 
         String report = report(settings, digest, prompt.version(), sample.size(), warmUp, results);
         String slug = (settings.modelName() + "-" + prompt.version()).replaceAll("[^A-Za-z0-9.-]+", "_");
-        Path out = Path.of("target", "extraction-spike", "report-" + slug + ".md");
+        Path out = Path.of("target", "extraction-accuracy", "report-" + slug + ".md");
         Path rawDir = out.resolveSibling("raw-" + slug);
         Files.createDirectories(rawDir);
         Files.writeString(out, report, StandardCharsets.UTF_8);
@@ -92,7 +95,8 @@ class ExtractionSpikeTest {
         System.out.println(report);
         System.out.println("Report written to " + out.toAbsolutePath());
 
-        assertThat(results).hasSize(sample.size());
+        assertThat(results).allSatisfy(result -> assertThat(result.total()).isLessThanOrEqualTo(TARGET_TIME));
+        assertThat(recall(results, JobResult::processed)).as("required skill recall").isGreaterThanOrEqualTo(TARGET_RECALL);
     }
 
     private static JobResult run(RequirementExtractor extractor, ExtractionPostProcessor postProcessor,
@@ -162,7 +166,7 @@ class ExtractionSpikeTest {
         int moved = sum(results, r -> r.moved().size());
 
         var out = new StringBuilder();
-        line(out, "# Extraction spike report");
+        line(out, "# Extraction accuracy report");
         line(out, "");
         line(out, "| | |");
         line(out, "|---|---|");

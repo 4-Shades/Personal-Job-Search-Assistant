@@ -26,7 +26,7 @@ Single-user desktop application that finds job vacancies, scores how well each f
 | `mvnw test` | Default build: `unit`, `usecase`, `integration` and `ui` tests |
 | `mvnw test -Pheadless` | Same, with UI tests run without a visible window |
 | `mvnw test -Ptraceability` | Lists JAVA-SRS requirements with no tagged test. Writes `target/traceability-report.txt` |
-| `mvnw test -Pllm` | LLM tests, including the extraction spike. Needs Ollama. Options: `-Dollama.model=...`, `-Dollama.baseUrl=...`, `-Djobs.dir=...` (another labeled sample). Reports go to `target/extraction-spike/` |
+| `mvnw test -Pllm` | LLM tests, including extraction accuracy. Needs Ollama. Options: `-Dollama.model=...`, `-Dollama.baseUrl=...`, `-Djobs.dir=...` (another labeled sample). Reports go to `target/extraction-accuracy/`, and the documents of the M1 journey to `target/m1-journey/` |
 | `mvnw test -Pacceptance` | Acceptance tests |
 | `mvnw test -Pslow` | Performance tests |
 | `mvnw test -Pall` | Every test group |

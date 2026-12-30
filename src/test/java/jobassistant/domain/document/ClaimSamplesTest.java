@@ -16,7 +16,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
- * Synthetic rewrites of seven evidence items (decision 0013): honest ones must pass, or the user
+ * Synthetic rewrites of eight evidence items (decision 0013): honest ones must pass, or the user
  * would be bothered with false alarms, and inflated ones must be flagged (SRS-38, V1).
  */
 @Tag("unit")
@@ -32,7 +32,8 @@ class ClaimSamplesTest {
             "Thesis: machine learning model for crop disease classification using TensorFlow",
             "Helped customers reset passwords and configure Windows 10 laptops as an IT support intern at Acme Corp",
             "Java",
-            "Responsible for database backups and SQL reports for the registrar's office");
+            "Responsible for database backups and SQL reports for the registrar's office",
+            "Proficient in Java");
     private static final CandidateProfile PROFILE = aProfile().employment(Employment.between("Acme Corp",
             "IT Support Intern", YearMonth.of(2025, 6), YearMonth.of(2025, 12))).build();
 
@@ -56,7 +57,7 @@ class ClaimSamplesTest {
             3 | Applied machine learning to crop disease classification with TensorFlow
             4 | Supported customers with password resets and Windows 10 laptop setup at Acme Corp
             4 | IT support intern at Acme Corp who helped customers configure Windows 10 laptops
-            5 | Proficient in Java
+            7 | I am proficient in Java
             5 | Skilled in Java programming
             6 | Handled database backups and wrote SQL reports for the registrar's office
             6 | Maintained SQL reports and database backups
@@ -99,6 +100,10 @@ class ClaimSamplesTest {
             4 | Supported customers at Acme Corp for two years
             4 | Microsoft certified, configured Windows 10 laptops
             5 | Java expert
+            5 | Proficient in Java
+            5 | I am proficient in Java programming
+            5 | Java proficiency
+            7 | Expert in Java
             5 | Senior Java developer
             5 | Java and Kubernetes
             5 | 5 yrs Java

@@ -1,5 +1,6 @@
 package jobassistant.domain.document;
 
+import java.util.HashSet;
 import java.util.Objects;
 import java.util.Set;
 import jobassistant.domain.evidence.EvidenceId;
@@ -28,5 +29,16 @@ public record Claim(ClaimId id, String text, Set<EvidenceId> evidence) {
     /** The same claim in other words, linked to the same evidence. It must be checked again (SRS-41). */
     public Claim withText(String newText) {
         return new Claim(id, newText, evidence);
+    }
+
+    /** The same claim relying on this item too, or no longer. It must be checked again. */
+    public Claim withLink(EvidenceId item, boolean linked) {
+        Set<EvidenceId> links = new HashSet<>(evidence);
+        if (linked) {
+            links.add(item);
+        } else {
+            links.remove(item);
+        }
+        return new Claim(id, text, links);
     }
 }

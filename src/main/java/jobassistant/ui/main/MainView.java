@@ -10,6 +10,7 @@ import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import jobassistant.ui.FilePicker;
+import jobassistant.ui.SavePicker;
 import jobassistant.ui.document.DocumentsView;
 import jobassistant.ui.github.GitHubViews;
 import jobassistant.ui.jobs.JobsView;
@@ -23,7 +24,7 @@ public final class MainView {
 
     private final BorderPane root = new BorderPane();
 
-    public MainView(MainViewModel model, FilePicker importPicker) {
+    public MainView(MainViewModel model, FilePicker importPicker, SavePicker savePicker) {
         VBox banner = OllamaCheckView.status(model.ollama(), "banner");
         // Always shown, so the user can see that Ollama is ready too; the colour says which.
         banner.styleProperty().bind(Bindings.when(model.ollama().ready())
@@ -43,7 +44,7 @@ public final class MainView {
                         GitHubViews.picker(model.githubImport())).root()),
                 tab("profileTab", "Profile", new ProfileView(model.profile()).root()),
                 tab("jobsTab", "Jobs", new JobsView(model.jobs(), model.sources()).root()),
-                tab("documentsTab", "Documents", new DocumentsView(model.documents()).root()),
+                tab("documentsTab", "Documents", new DocumentsView(model.documents(), savePicker).root()),
                 tab("settingsTab", "Settings", scrolling(settings)));
         tabs.setId("mainTabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);

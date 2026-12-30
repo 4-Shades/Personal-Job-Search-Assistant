@@ -30,6 +30,23 @@ public record DocumentBody(DocumentKind kind, String opening, List<StructuredFie
         }
     }
 
+    DocumentBody withClaim(Claim changed) {
+        return with(fields, claims.stream().map(placed -> placed.claim().id().equals(changed.id())
+                ? new SectionClaim(placed.section(), changed) : placed).toList());
+    }
+
+    DocumentBody without(ClaimId claim) {
+        return with(fields, claims.stream().filter(placed -> !placed.claim().id().equals(claim)).toList());
+    }
+
+    DocumentBody withFields(List<StructuredField> newFields) {
+        return with(newFields, claims);
+    }
+
+    private DocumentBody with(List<StructuredField> newFields, List<SectionClaim> newClaims) {
+        return new DocumentBody(kind, opening, newFields, newClaims, closing);
+    }
+
     List<Claim> claimsIn(Section section) {
         return claims.stream().filter(placed -> placed.section() == section).map(SectionClaim::claim).toList();
     }

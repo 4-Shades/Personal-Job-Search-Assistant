@@ -14,6 +14,7 @@ import jobassistant.domain.document.DocumentOutline.LineKind;
 import jobassistant.domain.evidence.EvidenceItem;
 import jobassistant.domain.profile.CandidateProfile;
 import jobassistant.domain.profile.Certification;
+import jobassistant.domain.profile.ContactDetails;
 import jobassistant.domain.profile.Education;
 import jobassistant.domain.profile.Employment;
 import org.junit.jupiter.api.DisplayName;
@@ -37,7 +38,7 @@ class ResumeAssemblerTest {
     }
 
     private static List<String> text(DocumentBody body) {
-        return DocumentOutline.of(body).stream().map(Line::text).toList();
+        return DocumentOutline.of(body, ContactDetails.none()).stream().map(Line::text).toList();
     }
 
     @Test
@@ -92,7 +93,7 @@ class ResumeAssemblerTest {
                 .containsExactly("REST API for inventory with Spring Boot", "Built an attendance app");
         assertThat(body.claims()).extracting(placed -> placed.claim().evidence())
                 .containsExactly(Set.of(api.id()), Set.of(app.id()));
-        assertThat(DocumentOutline.of(body)).filteredOn(line -> line.kind() == LineKind.CLAIM)
+        assertThat(DocumentOutline.of(body, ContactDetails.none())).filteredOn(line -> line.kind() == LineKind.CLAIM)
                 .extracting(line -> line.claim().orElseThrow())
                 .containsExactlyElementsOf(body.claims().stream().map(placed -> placed.claim().id()).toList());
     }

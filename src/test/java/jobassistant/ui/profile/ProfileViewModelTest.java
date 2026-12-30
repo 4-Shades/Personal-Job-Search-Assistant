@@ -8,10 +8,11 @@ import java.util.Set;
 import jobassistant.app.knowledge.ManageProfile;
 import jobassistant.domain.evidence.EvidenceSource;
 import jobassistant.domain.job.WorkArrangement;
-import jobassistant.domain.profile.ProfileSuggestion;
 import jobassistant.domain.profile.Certification;
+import jobassistant.domain.profile.ContactDetails;
 import jobassistant.domain.profile.Employment;
 import jobassistant.domain.profile.JobTargets;
+import jobassistant.domain.profile.ProfileSuggestion;
 import jobassistant.testfixtures.ImmediateTransactions;
 import jobassistant.testfixtures.InMemoryProfileRepository;
 import jobassistant.testfixtures.InMemoryTargetsRepository;
@@ -258,5 +259,24 @@ class ProfileViewModelTest {
 
             assertThat(model.targetsMessage().get()).isEqualTo("A target role must have at most 200 characters");
         }
+    }
+
+    @Test
+    @Tag("SRS-42")
+    @DisplayName("contact details are saved, and an email that is none is refused")
+    void contact() {
+        model.fullName().set(" Juan Dela Cruz ");
+        model.email().set("juan");
+        model.saveContact();
+        assertThat(model.contactMessage().get()).isEqualTo("Enter the email as name@example.com");
+        assertThat(profiles.loadContact()).isEqualTo(ContactDetails.none());
+
+        model.email().set("juan@example.com");
+        model.saveContact();
+
+        assertThat(profiles.loadContact()).isEqualTo(new ContactDetails("Juan Dela Cruz", "juan@example.com", "", ""));
+        model.fullName().set("");
+        model.load();
+        assertThat(model.fullName().get()).isEqualTo("Juan Dela Cruz");
     }
 }

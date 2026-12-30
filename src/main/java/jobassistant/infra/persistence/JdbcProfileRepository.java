@@ -16,6 +16,7 @@ import java.util.UUID;
 import jobassistant.app.port.ProfileRepository;
 import jobassistant.domain.profile.CandidateProfile;
 import jobassistant.domain.profile.Certification;
+import jobassistant.domain.profile.ContactDetails;
 import jobassistant.domain.profile.Education;
 import jobassistant.domain.profile.Employment;
 import jobassistant.domain.profile.StructuredField;
@@ -63,6 +64,35 @@ public final class JdbcProfileRepository implements ProfileRepository {
             List<StructuredField> fields = profile.fields();
             for (int order = 0; order < fields.size(); order++) {
                 insert(order, fields.get(order));
+            }
+        });
+    }
+
+    @Override
+    public ContactDetails loadContact() {
+        return Jdbc.call(() -> {
+            try (PreparedStatement select = transactions.connection().prepareStatement(
+                    "SELECT full_name, email, phone, location FROM candidate_contact");
+                    ResultSet rows = select.executeQuery()) {
+                return rows.next() ? new ContactDetails(rows.getString(1), rows.getString(2), rows.getString(3),
+                        rows.getString(4)) : ContactDetails.none();
+            }
+        });
+    }
+
+    @Override
+    public void saveContact(ContactDetails contact) {
+        Objects.requireNonNull(contact, "contact");
+        Jdbc.run(() -> {
+            try (PreparedStatement merge = transactions.connection().prepareStatement("""
+                    MERGE INTO candidate_contact (id, full_name, email, phone, location) KEY (id)
+                    VALUES (1, ?, ?, ?, ?)
+                    """)) {
+                merge.setString(1, contact.fullName());
+                merge.setString(2, contact.email());
+                merge.setString(3, contact.phone());
+                merge.setString(4, contact.location());
+                merge.executeUpdate();
             }
         });
     }

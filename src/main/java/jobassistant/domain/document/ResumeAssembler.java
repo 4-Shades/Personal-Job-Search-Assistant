@@ -28,16 +28,21 @@ public final class ResumeAssembler {
      */
     public static DocumentBody assemble(CandidateProfile profile, EvidenceSelection selection,
             Map<EvidenceId, String> wording, YearMonth today) {
+        List<SectionClaim> claims = new ArrayList<>();
+        add(claims, Section.EXPERIENCE, selection.experience(), wording);
+        add(claims, Section.PROJECTS, selection.projects(), wording);
+        add(claims, Section.SKILLS, selection.skills(), Map.of());
+        return new DocumentBody(DocumentKind.RESUME, "", fields(profile, today), claims, "");
+    }
+
+    /** The profile's fields as a resume shows them: newest first, without certifications not valid today. */
+    public static List<StructuredField> fields(CandidateProfile profile, YearMonth today) {
         List<StructuredField> fields = new ArrayList<>();
         profile.employments().stream().sorted(Comparator.comparing(Employment::start).reversed()).forEach(fields::add);
         profile.education().stream().sorted(Comparator.comparing(Education::start).reversed()).forEach(fields::add);
         profile.certifications().stream().filter(certification -> certification.isValidIn(today))
                 .sorted(Comparator.comparing(Certification::issued).reversed()).forEach(fields::add);
-        List<SectionClaim> claims = new ArrayList<>();
-        add(claims, Section.EXPERIENCE, selection.experience(), wording);
-        add(claims, Section.PROJECTS, selection.projects(), wording);
-        add(claims, Section.SKILLS, selection.skills(), Map.of());
-        return new DocumentBody(DocumentKind.RESUME, "", fields, claims, "");
+        return fields;
     }
 
     /**

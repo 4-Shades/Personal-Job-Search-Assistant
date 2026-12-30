@@ -1,6 +1,6 @@
 # 0014: Resume and cover letter generation
 
-- **Status:** Proposed (needs the product owner's review)
+- **Status:** Accepted by the product owner, 2026-12-30, including that the model does not see the job description
 - **Date:** 2026-12-29
 - **Phase:** 18
 - **Requirements:** SRS-34, SRS-35, SRS-37, SRS-44, SRS-74; V1, V2, V5, V10
@@ -57,8 +57,8 @@ llama3.2:3b (digest a80c4f17acd5), 10 synthetic jobs, one fictional candidate wi
 - The job must have requirements first, because they decide the selection.
 - If the model stops answering halfway, nothing is saved.
 
-## Open
+## Open when proposed
 
-- **Contact details:** the resume has no name, email or phone, because the application has no place to enter them. The vault has a table for them since phase 6. They are needed before the DOCX export in phase 19.
+- **Contact details:** the resume has no name, email or phone, because the application has no place to enter them. The vault has a table for them since phase 6. They are needed before the DOCX export in phase 19. **Closed:** entered in the Profile tab, as the product owner chose (decision 0015).
 - **Experience under its employer:** evidence does not record which job it belongs to, so experience bullets follow the list of employers instead of standing under one.
-- **"Proficient":** the validator does not treat it as a level of skill, so "I am proficient in Python scripting" passes for "Python scripting". The phase 17 samples count that as honest (decision 0013). The letter prompt now forbids it, and none appeared in the last run. Should the validator flag it too?
+- **"Proficient":** the validator does not treat it as a level of skill, so "I am proficient in Python scripting" passes for "Python scripting". The phase 17 samples count that as honest (decision 0013). The letter prompt now forbids it, and none appeared in the last run. Should the validator flag it too? **Closed:** yes, decided by the product owner on 2026-12-30 (decision 0013).

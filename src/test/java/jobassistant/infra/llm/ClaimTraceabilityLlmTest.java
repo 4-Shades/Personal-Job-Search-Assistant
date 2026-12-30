@@ -22,6 +22,7 @@ import jobassistant.domain.document.DocumentOutline;
 import jobassistant.domain.document.DocumentVersion;
 import jobassistant.domain.evidence.EvidenceItem;
 import jobassistant.domain.job.Job;
+import jobassistant.domain.profile.ContactDetails;
 import jobassistant.testfixtures.labeled.LabeledJob;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -65,7 +66,8 @@ class ClaimTraceabilityLlmTest {
             if (outcome.letter().isPresent()) {
                 letters++;
                 assertSupported(sample, outcome.letter().get());
-                report.append('\n').append(DocumentOutline.of(outcome.letter().get().body()).stream()
+                report.append('\n').append(DocumentOutline.of(outcome.letter().get().body(),
+                                ContactDetails.none()).stream()
                         .map(DocumentOutline.Line::text).collect(Collectors.joining("\n"))).append('\n');
             }
         }

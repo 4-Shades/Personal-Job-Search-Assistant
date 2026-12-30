@@ -14,6 +14,7 @@ import jobassistant.domain.job.RequirementCategory;
 import jobassistant.domain.match.EvidenceMatch;
 import jobassistant.domain.match.MatchStrength;
 import jobassistant.domain.match.RequirementMatch;
+import jobassistant.domain.profile.ContactDetails;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -40,7 +41,7 @@ class CoverLetterAssemblerTest {
                         match(RequirementCategory.SKILL, "API design", MatchStrength.PARTIAL),
                         match(RequirementCategory.SKILL, "unit testing", MatchStrength.STRONG)), List.of(claim));
 
-        assertThat(DocumentOutline.of(body).stream().map(Line::text)).containsExactly("Dear Hiring Manager,",
+        assertThat(DocumentOutline.of(body, ContactDetails.none()).stream().map(Line::text)).containsExactly("Dear Hiring Manager,",
                 "I am applying for the position of Backend Developer at Acme Corp. Your posting asks for Java and"
                         + " unit testing. This is the part of my background closest to it.",
                 "I wrote services in Java.", CoverLetterAssembler.CLOSING);

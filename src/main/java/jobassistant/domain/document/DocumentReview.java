@@ -1,6 +1,7 @@
 package jobassistant.domain.document;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -8,6 +9,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
+import jobassistant.domain.evidence.EvidenceItem;
 import jobassistant.domain.profile.StructuredField;
 
 /**
@@ -127,6 +129,12 @@ public final class DocumentReview {
             throw new UnsupportedClaimsException("Not exported. Remove or support these first:\n"
                     + String.join("\n", reasons));
         }
+    }
+
+    /** The stored items the claim links to. An item that was deleted is not among them. */
+    public List<EvidenceItem> evidence(Claim claim) {
+        return claim.evidence().stream().map(facts.evidence()::get).filter(Objects::nonNull)
+                .sorted(Comparator.comparing(EvidenceItem::text)).toList();
     }
 
     /** Fields the profile no longer holds as written. */

@@ -12,16 +12,22 @@ import jobassistant.app.port.EvidenceRepository;
 import jobassistant.app.port.JobRepository;
 import jobassistant.app.port.ProfileRepository;
 import jobassistant.app.port.Transactions;
+import jobassistant.domain.document.Claim;
 import jobassistant.domain.document.ClaimFacts;
 import jobassistant.domain.document.DocumentBody;
+import jobassistant.domain.document.DocumentDraft;
+import jobassistant.domain.document.DocumentKind;
+import jobassistant.domain.document.DocumentOutline;
 import jobassistant.domain.document.DocumentReview;
 import jobassistant.domain.document.DocumentVersion;
 import jobassistant.domain.document.DocumentVersionId;
+import jobassistant.domain.document.ResumeAssembler;
 import jobassistant.domain.evidence.EvidenceItem;
 import jobassistant.domain.job.Job;
 import jobassistant.domain.job.JobId;
 import jobassistant.domain.job.JobRequirement;
 import jobassistant.domain.job.RequirementCategory;
+import jobassistant.domain.profile.ContactDetails;
 
 /** Saves documents as versions and checks them against the evidence as it is now (SRS-39, SRS-44). */
 public final class ManageDocuments {
@@ -69,7 +75,60 @@ public final class ManageDocuments {
 
     /** Checks a saved version against the evidence, profile and job of this moment. */
     public DocumentReview review(DocumentVersion version) {
-        return transactions.inTransaction(() -> version.body().review(facts(jobs.findById(version.job()))));
+        return open(version).review();
+    }
+
+    /** A saved version to edit, checked against the evidence, profile and job of this moment. */
+    public DocumentDraft open(DocumentVersion version) {
+        return DocumentDraft.open(version.body(), currentFacts(version.job()));
+    }
+
+    /** Replaces the claim with the same id and checks it again (SRS-41). Nothing is saved yet. */
+    public DocumentDraft change(JobId job, DocumentDraft draft, Claim changed) {
+        return draft.change(changed, currentFacts(job));
+    }
+
+    /** Checks again what a change of the evidence or profile affects. */
+    public DocumentDraft recheck(JobId job, DocumentDraft draft) {
+        return draft.recheck(currentFacts(job));
+    }
+
+    /** Copies the employers, education and certifications from the profile again. */
+    public DocumentDraft useCurrentProfile(JobId job, DocumentDraft draft) {
+        ClaimFacts facts = currentFacts(job);
+        return draft.withFields(ResumeAssembler.fields(facts.profile(), facts.today()), facts);
+    }
+
+    /** Whether a resume generated now would show other employers, education or certifications. */
+    public boolean isProfileNewer(DocumentDraft draft) {
+        return draft.body().kind() == DocumentKind.RESUME && !draft.body().fields().equals(ResumeAssembler.fields(
+                transactions.inTransaction(profiles::load), YearMonth.now(clock)));
+    }
+
+    /** The items a claim can be linked to. */
+    public List<EvidenceItem> verifiedEvidence() {
+        return transactions.inTransaction(evidence::findAll).stream().filter(EvidenceItem::isVerified).toList();
+    }
+
+    public ContactDetails contact() {
+        return transactions.inTransaction(profiles::loadContact);
+    }
+
+    /**
+     * What an exported file shows.
+     *
+     * @throws jobassistant.domain.document.UnsupportedClaimsException if a claim or field is not supported now
+     */
+    List<DocumentOutline.Line> exportableLines(DocumentVersion version) {
+        return transactions.inTransaction(() -> {
+            ClaimFacts facts = facts(jobs.findById(version.job()));
+            version.body().review(facts).requireExportable(facts);
+            return DocumentOutline.of(version.body(), profiles.loadContact());
+        });
+    }
+
+    private ClaimFacts currentFacts(JobId job) {
+        return transactions.inTransaction(() -> facts(jobs.findById(job)));
     }
 
     /** The evidence in the order it was added. Use inside a transaction. */

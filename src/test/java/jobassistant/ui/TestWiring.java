@@ -35,6 +35,7 @@ final class TestWiring {
                 root.resolve("data"),
                 new DocumentFileReader(),
                 owner -> Optional.empty(),
+                (owner, name) -> Optional.empty(),
                 new GitHubApiClient(new RecordingHttpGateway(), Clock.systemUTC()),
                 Clock.systemDefaultZone(),
                 DiscoveryAdapters.standard(new RecordingHttpGateway(), duration -> { }),

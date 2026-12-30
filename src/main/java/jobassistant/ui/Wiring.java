@@ -25,6 +25,7 @@ import jobassistant.infra.vault.VaultSettings;
  * @param background runs slow work, such as unlocking or checking Ollama, off the JavaFX thread (SRS-71)
  * @param fx         runs results back on the JavaFX thread
  * @param importPicker asks which file to import
+ * @param savePicker   asks where to save an exported document
  * @param github       GitHub's API, for the repositories the user selects
  * @param clock        the time and the user's time zone, for the date a job is found
  * @param discovery    the gateway, readers and waiting that job discovery uses
@@ -32,7 +33,7 @@ import jobassistant.infra.vault.VaultSettings;
  * @param matching     the embedding model and the thread that evidence matching uses
  */
 public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, Executor background, Executor fx,
-        Path suggestedDataFolder, DocumentReader documentReader, FilePicker importPicker, GitHubClient github,
+        Path suggestedDataFolder, DocumentReader documentReader, FilePicker importPicker, SavePicker savePicker, GitHubClient github,
         Clock clock, DiscoveryAdapters discovery, AnalysisAdapters analysis,
         MatchingAdapters matching) {
 
@@ -45,6 +46,7 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
         Objects.requireNonNull(suggestedDataFolder, "suggestedDataFolder");
         Objects.requireNonNull(documentReader, "documentReader");
         Objects.requireNonNull(importPicker, "importPicker");
+        Objects.requireNonNull(savePicker, "savePicker");
         Objects.requireNonNull(github, "github");
         Objects.requireNonNull(clock, "clock");
         Objects.requireNonNull(discovery, "discovery");
@@ -53,28 +55,33 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
     }
 
     public Wiring withImportPicker(FilePicker picker) {
-        return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, picker, github,
-                clock, discovery, analysis, matching);
+        return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, picker,
+                savePicker, github, clock, discovery, analysis, matching);
+    }
+
+    public Wiring withSavePicker(SavePicker picker) {
+        return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
+                picker, github, clock, discovery, analysis, matching);
     }
 
     public Wiring withGitHub(GitHubClient client) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                client, clock, discovery, analysis, matching);
+                savePicker, client, clock, discovery, analysis, matching);
     }
 
     public Wiring withClock(Clock newClock) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                github, newClock, discovery, analysis, matching);
+                savePicker, github, newClock, discovery, analysis, matching);
     }
 
     public Wiring withDiscovery(DiscoveryAdapters adapters) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                github, clock, adapters, analysis, matching);
+                savePicker, github, clock, adapters, analysis, matching);
     }
 
     public Wiring withAnalysis(AnalysisAdapters adapters) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                github, clock, discovery, adapters, matching);
+                savePicker, github, clock, discovery, adapters, matching);
     }
 
     public static Wiring production() {
@@ -92,6 +99,7 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
                 Path.of(System.getProperty("user.home"), "PersonalJobSearchAssistant"),
                 new DocumentFileReader(),
                 FilePicker.importDialog(),
+                SavePicker.docxDialog(),
                 new GitHubApiClient(new JdkHttpGateway(), Clock.systemUTC()),
                 Clock.systemDefaultZone(),
                 DiscoveryAdapters.production(),
