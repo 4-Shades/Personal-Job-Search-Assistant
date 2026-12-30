@@ -1,6 +1,6 @@
 # 0018: Single writer and headless run
 
-- **Status:** Rejected for now by the product owner, 2026-12-30, **except that the headless run is kept** (SRS 4.3 is answered). The rest is to be decided again; until then this text describes what the code does, not what is agreed
+- **Status:** Revised as the product owner asked, 2026-12-30: the headless run is kept, and the recipe for saving the passphrase is removed
 - **Date:** 2026-12-30
 - **Phase:** 22
 - **Requirements:** SRS-62, SRS-63, SRS-65; V12; assumption A9; SRS 4.3 (is the headless run needed?)
@@ -24,22 +24,10 @@
 
 SRS-58 requires the passphrase at every start, and a scheduled run has nobody to type it. The headless run asks for it in a terminal, or reads the first line of the standard input (UTF-8). It does not accept it on the command line, where other programs can read it. **The application does not store it.**
 
-**Not agreed; do not use as guidance.** A user who wants unattended runs could keep it with Windows' own protection (DPAPI), which only the same Windows account on the same computer can read. Tried with Windows PowerShell 5.1 and a passphrase with an umlaut:
-
-```powershell
-# Once, typed by the user:
-Read-Host "Unlock passphrase" -AsSecureString | Export-Clixml "$env:APPDATA\PersonalJobSearchAssistant\key.xml"
-
-# In the scheduled script:
-$OutputEncoding = New-Object System.Text.UTF8Encoding $false
-$key = Import-Clixml "$env:APPDATA\PersonalJobSearchAssistant\key.xml"
-[System.Net.NetworkCredential]::new('', $key).Password | & java '@app.args' jobassistant.Launcher --headless
-```
-
-`app.args` holds the class path until the installer exists (phase 29). This weakens the vault: any program running under that Windows account can then unlock it. That is why it is left to the user.
+How a user could keep the passphrase for unattended runs is deliberately left out: the product owner rejected a recipe for it on 2026-12-30.
 
 ## Consequences
 
-- Without a stored passphrase, unattended runs do not work. Tray mode (phase 23) asks once per login instead.
+- A headless run needs someone, or something the user set up, to give the passphrase. The application offers no way to store it. Tray mode (phase 23) asks once per login instead.
 - The data folder now also holds `vault.lock` and, for a short time, `skipped-runs.txt`.
 - File locks can be unreliable on network drives. The data folder should be on a local disk.

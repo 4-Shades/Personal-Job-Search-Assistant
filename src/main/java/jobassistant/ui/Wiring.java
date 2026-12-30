@@ -35,11 +35,12 @@ import jobassistant.wiring.MatchingAdapters;
  * @param analysis     the model and the thread that job analysis and drafting use
  * @param matching     the embedding model and the thread that evidence matching uses
  * @param automation   the timer and the thread that workflow runs use
+ * @param desktop      the tray, starting at login, email, and how to end the application
  */
 public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, Executor background, Executor fx,
         Path suggestedDataFolder, DocumentReader documentReader, FilePicker importPicker, SavePicker savePicker,
         GitHubClient github, Clock clock, DiscoveryAdapters discovery, AnalysisAdapters analysis,
-        MatchingAdapters matching, AutomationAdapters automation) {
+        MatchingAdapters matching, AutomationAdapters automation, DesktopAdapters desktop) {
 
     public Wiring {
         Objects.requireNonNull(config, "config");
@@ -57,41 +58,47 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
         Objects.requireNonNull(analysis, "analysis");
         Objects.requireNonNull(matching, "matching");
         Objects.requireNonNull(automation, "automation");
+        Objects.requireNonNull(desktop, "desktop");
     }
 
     public Wiring withImportPicker(FilePicker picker) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, picker,
-                savePicker, github, clock, discovery, analysis, matching, automation);
+                savePicker, github, clock, discovery, analysis, matching, automation, desktop);
     }
 
     public Wiring withSavePicker(SavePicker picker) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                picker, github, clock, discovery, analysis, matching, automation);
+                picker, github, clock, discovery, analysis, matching, automation, desktop);
     }
 
     public Wiring withGitHub(GitHubClient client) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                savePicker, client, clock, discovery, analysis, matching, automation);
+                savePicker, client, clock, discovery, analysis, matching, automation, desktop);
     }
 
     public Wiring withClock(Clock newClock) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                savePicker, github, newClock, discovery, analysis, matching, automation);
+                savePicker, github, newClock, discovery, analysis, matching, automation, desktop);
     }
 
     public Wiring withDiscovery(DiscoveryAdapters adapters) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                savePicker, github, clock, adapters, analysis, matching, automation);
+                savePicker, github, clock, adapters, analysis, matching, automation, desktop);
     }
 
     public Wiring withAnalysis(AnalysisAdapters adapters) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                savePicker, github, clock, discovery, adapters, matching, automation);
+                savePicker, github, clock, discovery, adapters, matching, automation, desktop);
     }
 
     public Wiring withAutomation(AutomationAdapters adapters) {
         return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
-                savePicker, github, clock, discovery, analysis, matching, adapters);
+                savePicker, github, clock, discovery, analysis, matching, adapters, desktop);
+    }
+
+    public Wiring withDesktop(DesktopAdapters adapters) {
+        return new Wiring(config, vaults, health, background, fx, suggestedDataFolder, documentReader, importPicker,
+                savePicker, github, clock, discovery, analysis, matching, automation, adapters);
     }
 
     public static Wiring production() {
@@ -115,6 +122,7 @@ public record Wiring(AppConfigStore config, Vaults vaults, OllamaHealth health, 
                 DiscoveryAdapters.production(),
                 AnalysisAdapters.production(),
                 MatchingAdapters.production(),
-                AutomationAdapters.production());
+                AutomationAdapters.production(),
+                DesktopAdapters.production());
     }
 }

@@ -21,6 +21,7 @@ import jobassistant.domain.job.WorkArrangement;
 import jobassistant.domain.match.Factor;
 import jobassistant.infra.github.GitHubApiClient;
 import jobassistant.infra.vault.FileSkipNotices;
+import jobassistant.testfixtures.FakeDesktop;
 import jobassistant.testfixtures.FakeVaults;
 import jobassistant.testfixtures.HashEmbeddingModel;
 import jobassistant.testfixtures.NoDraftWriter;
@@ -55,7 +56,7 @@ class MainViewModelTest {
                 new AnalysisAdapters((endpoint, description, attempt) -> {
                     throw new AssertionError("Opening the window must not call the model");
                 }, new NoDraftWriter(), Set.of(), Runnable::run), new MatchingAdapters(embedding, Runnable::run),
-                new AutomationAdapters((period, task) -> () -> { }, Runnable::run, new FileSkipNotices()),
+                new AutomationAdapters((period, task) -> () -> { }, Runnable::run, new FileSkipNotices()), new FakeDesktop().adapters(),
                 Runnable::run, Runnable::run);
         model.start();
         return model;

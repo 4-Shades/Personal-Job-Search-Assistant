@@ -7,6 +7,8 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import jobassistant.app.port.MailSettings;
 import jobassistant.app.port.OllamaEndpoint;
 import jobassistant.app.port.SettingsRepository;
 import jobassistant.domain.match.Factor;
@@ -19,6 +21,8 @@ public final class JdbcSettingsRepository implements SettingsRepository {
 
     private static final String OLLAMA_ADDRESS = "ollama.address";
     private static final String OLLAMA_MODEL = "ollama.model";
+    private static final String TRAY = "tray.mode";
+    private static final String MAIL = "mail.";
 
     private final JdbcTransactions transactions;
 
@@ -77,6 +81,36 @@ public final class JdbcSettingsRepository implements SettingsRepository {
     @Override
     public void saveSchedule(Workflow workflow, Schedule schedule) {
         put(scheduleKey(workflow), (schedule.enabled() ? "on " : "off ") + schedule.every().toMinutes());
+    }
+
+    @Override
+    public boolean trayMode() {
+        return Boolean.parseBoolean(all().get(TRAY));
+    }
+
+    @Override
+    public void saveTrayMode(boolean on) {
+        put(TRAY, Boolean.toString(on));
+    }
+
+    @Override
+    public Optional<MailSettings> mail() {
+        Map<String, String> values = all();
+        return values.containsKey(MAIL + "server") ? Optional.of(new MailSettings(
+                Boolean.parseBoolean(values.get(MAIL + "enabled")), values.get(MAIL + "server"),
+                Integer.parseInt(values.get(MAIL + "port")), MailSettings.Security.valueOf(values.get(MAIL + "security")),
+                values.get(MAIL + "address"), values.get(MAIL + "username"))) : Optional.empty();
+    }
+
+    /** Use inside a transaction, so that all are stored or none. */
+    @Override
+    public void saveMail(MailSettings mail) {
+        put(MAIL + "enabled", Boolean.toString(mail.enabled()));
+        put(MAIL + "server", mail.server());
+        put(MAIL + "port", Integer.toString(mail.port()));
+        put(MAIL + "security", mail.security().name());
+        put(MAIL + "address", mail.address());
+        put(MAIL + "username", mail.username());
     }
 
     private static String scheduleKey(Workflow workflow) {

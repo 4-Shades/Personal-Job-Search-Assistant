@@ -26,6 +26,7 @@ import jobassistant.infra.github.GitHubApiClient;
 import jobassistant.infra.index.BgeEmbeddingModel;
 import jobassistant.infra.vault.FileSkipNotices;
 import jobassistant.infra.vault.H2Vaults;
+import jobassistant.testfixtures.FakeDesktop;
 import jobassistant.testfixtures.NoDraftWriter;
 import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubDocumentReader;
@@ -79,7 +80,7 @@ class JobListPerfTest {
                         throw new AssertionError("Listing must not call the model");
                     }, new NoDraftWriter(), Set.of(), Runnable::run),
                     new MatchingAdapters(new BgeEmbeddingModel(), scoring),
-                    new AutomationAdapters((period, task) -> () -> { }, Runnable::run, new FileSkipNotices()), Runnable::run, Platform::runLater);
+                    new AutomationAdapters((period, task) -> () -> { }, Runnable::run, new FileSkipNotices()), new FakeDesktop().adapters(), Runnable::run, Platform::runLater);
             robot.interact(() -> {
                 stage.setScene(new Scene(new JobsView(model.jobs(), model.sources()).root(), 1200, 800));
                 stage.show();

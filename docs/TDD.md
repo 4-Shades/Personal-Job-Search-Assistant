@@ -44,7 +44,8 @@ These are the replaceable parts named in SRS 1.3, plus the extra seams needed to
 | `EvidenceIndex` (done, phase 15) | `InMemoryEvidenceIndex` | The real one with `HashEmbeddingModel` | Index updates on edit and delete |
 | `DocumentExporter` | `DocxExporter`, `PdfExporter` | `CapturingExporter` | Export blocked on flagged claims |
 | `Clock` (date found, phase 12) | `Clock.systemDefaultZone()` | `Clock.fixed`, `SteppingClock` (one minute per read); `MutableClock` later | Date found in the user's zone; schedules, reminders, missed reminders |
-| `Notifier` (port done, phase 21) | A notice in the window (`AutomationViewModel`); `TrayNotifier`, `EmailNotifier` in phase 23 | A list of the failed runs in `WorkflowsFixture`; `RecordingNotifier` later | Failure and reminder notifications |
+| `Tray`, `LoginStart`, `MailSender` (done, phase 23) | `AwtTray`, `WindowsLoginStart`, `SmtpMailSender` | `FakeDesktop`, which records all three | Failure and reminder notifications; no email while it is off |
+| `Notifier` (done, phase 21) | A notice in the window, the tray and email (`MainViewModel`); email only (`HeadlessApp`) | A list of the failed runs in `WorkflowsFixture` | Failed runs are reported |
 | `Vaults` refusing a vault in use, `SkipNotices` (done, phase 22) | `VaultLock` inside `H2Vault`, `FileSkipNotices` | `FakeVaults.openElsewhere`, a list | Single writer (V12) |
 | `BrowserLauncher` | `DesktopBrowserLauncher` | `RecordingBrowserLauncher` | Manual submission opens the page |
 | `SubmissionChannel` | Portal integrations (Phase 3) | `RecordingSubmissionChannel` | Approval gate (V4), no double submission |
@@ -111,7 +112,7 @@ Note on 1.11: approval and submission are Phase 2 features, but SRS-92 requires 
 | 2.4 Packages and submission | 45–48, 50, 51 | `SubmitApplicationTest.refusesUnapprovedPackage` |
 | 2.5 Tracking | 52, 53 | `ApplicationStatusTest.historyKeepsEveryChangeWithDate` |
 | 2.6 Reminders | 54, 55, 6 | `ReminderServiceTest.showsRemindersMissedWhileClosed` |
-| 2.7 Tray and login start | 61 | `TrayModeTest.closingWindowKeepsSchedulerRunning` |
+| 2.7 Tray and login start (done, phase 23) | 61 | `TrayModeTest.closingWindowKeepsSchedulerRunning` |
 | 2.8 PDF export | 43 | `PdfExporterIT.matchesDocxContent` |
 | 2.9 Export, delete, backup | 81, 82 | `DeleteAllDataIT.leavesNoDataInFolder` |
 | 2.10 Installer | 90, 91 | V15 demonstration checklist |
@@ -376,7 +377,7 @@ All checked in phase 13 (`DiscoverJobsTest`, `ManageSourcesTest`; decision 0009)
 - [x] retrying a run that stored 5 of 8 jobs stores only the other 3 (SRS-65)
 - [x] the headless flag starts no JavaFX toolkit and exits with code 0 (SRS-62)
 
-The checked items are from phase 21 (`SchedulerTest`, `ScheduleTest`, `WorkflowRunTest`; decision 0017) and phase 22 (`HeadlessRunnerTest`, `HeadlessRunIT`, `AutomationViewModelTest`; decision 0018, rejected for now except the headless run itself). Added:
+The checked items are from phase 21 (`SchedulerTest`, `ScheduleTest`, `WorkflowRunTest`; decision 0017) and phase 22 (`HeadlessRunnerTest`, `HeadlessRunIT`, `AutomationViewModelTest`; decision 0018). Added:
 
 - [x] a failed run is not repeated before the next interval
 - [x] a run for one job does not put off the scheduled run
@@ -388,6 +389,14 @@ The checked items are from phase 21 (`SchedulerTest`, `ScheduleTest`, `WorkflowR
 - [x] a run that failed without a window is reported at the next unlock
 - [x] skipped runs are announced once per reason and never hide a failed run
 - [x] the headless code reaches neither JavaFX nor the interface, so it cannot approve anything (`ArchitectureTest`)
+
+Added in phase 23 (`TrayModeTest`, `ReportFailureTest`, `NotificationsViewModelTest`, `WindowsLoginStartTest`; decision 0019):
+
+- [x] with tray mode on, closing the window keeps the scheduler running and the vault open; without it, the vault is locked and the application ends (SRS-61)
+- [x] a run that fails while the window is closed is notified in the tray, once while it keeps failing (SRS-6, SRS-64)
+- [x] no email is sent while email is off (SRS-6)
+- [x] a notification and an email name the workflow and the time, nothing about jobs (SRS-86)
+- [x] a saved mail password is never used for another server or user (SRS-85)
 
 ### 6.10 Reminders and tracking (Phase 2)
 
@@ -438,6 +447,7 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `JdbcSourceRepositoryIT` (done, phase 13) | The source list round-trips with permission and interval, in order, names unique without regard to case (migration V7) | 14 |
 | `JdbcWorkflowRunsIT` (done, phase 21) | Runs and schedules survive a restart; runs for one job do not count as the last run (migration V9) | 20, 64 |
 | `VaultLockedIT` (done, phase 21) | After locking, background work gets no connection and the vault file stays closed | 58, V11 |
+| `SmtpMailSenderIT` (done, phase 23) | An email arrives over STARTTLS and TLS at a local server with a real certificate; a server without encryption or with the wrong name gets no user name, password or text | 6, 85 |
 | `HtmlSanitizerIT` (done, phase 14) | Script tags, event attributes, `javascript:` links and trackers in a feed and a career page are gone from what is stored; a `javascript:` job URL is refused | 88 |
 | `BgeEmbeddingModelIT` (done, phase 15) | The in-process embedding model works, and loading it contacts nothing, checked in a separate process with a control | 31, 86, V8 |
 | `EvidenceIndexRebuildIT`, `MatchStrengthIT` (done, phase 15) | 500 items are back in the index after unlock with the same results; match strength with the real model overstates nothing | 31, 38, 78, V2 |

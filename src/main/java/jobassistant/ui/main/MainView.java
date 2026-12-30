@@ -17,6 +17,7 @@ import jobassistant.ui.github.GitHubViews;
 import jobassistant.ui.jobs.JobsView;
 import jobassistant.ui.knowledge.EvidenceView;
 import jobassistant.ui.matching.WeightsView;
+import jobassistant.ui.notifications.NotificationsView;
 import jobassistant.ui.profile.ProfileView;
 import jobassistant.ui.setup.OllamaCheckView;
 
@@ -37,7 +38,8 @@ public final class MainView {
         VBox settings = new VBox(10, folder, new Label("Ollama"),
                 OllamaCheckView.settings(model.ollama(), "settings", "Save and check"),
                 new WeightsView(model.weights()).root(),
-                GitHubViews.settings(model.githubSettings()));
+                GitHubViews.settings(model.githubSettings()),
+                NotificationsView.settings(model.notifications()));
         settings.setPadding(new Insets(12));
 
         TabPane tabs = new TabPane(

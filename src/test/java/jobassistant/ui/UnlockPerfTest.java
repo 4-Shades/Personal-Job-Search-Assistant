@@ -24,6 +24,7 @@ import jobassistant.domain.job.RequirementCategory;
 import jobassistant.infra.config.PropertiesAppConfigStore;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.infra.vault.VaultSettings;
+import jobassistant.testfixtures.FakeDesktop;
 import jobassistant.testfixtures.NoDraftWriter;
 import jobassistant.testfixtures.RecordingHttpGateway;
 import jobassistant.testfixtures.StubOllamaHealth;
@@ -79,7 +80,8 @@ class UnlockPerfTest {
                 test.savePicker(), test.github(), test.clock(),
                 DiscoveryAdapters.standard(new RecordingHttpGateway(), duration -> { }),
                 new AnalysisAdapters(test.analysis().reader(), new NoDraftWriter(), java.util.Set.of(),
-                        production.analysis().executor()), production.matching(), production.automation());
+                        production.analysis().executor()), production.matching(), production.automation(),
+                new FakeDesktop().adapters());
         robot.interact(() -> new JobAssistantApp().start(stage, wiring));
 
         long started = System.nanoTime();

@@ -3,6 +3,7 @@ package jobassistant.infra.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Path;
+import jobassistant.app.port.MailSettings;
 import jobassistant.app.port.OllamaEndpoint;
 import jobassistant.domain.match.Weights;
 import jobassistant.infra.vault.H2Vault;
@@ -57,6 +58,29 @@ class JdbcSettingsRepositoryIT {
             JdbcTransactions transactions = new JdbcTransactions(vault.dataSource());
             assertThat(transactions.inTransaction(new JdbcSettingsRepository(transactions)::ollamaEndpoint))
                     .isEqualTo(other);
+        }
+    }
+
+    @Test
+    @Tag("SRS-6")
+    @Tag("SRS-61")
+    @DisplayName("tray mode and email are off in a new vault, and saved choices come back")
+    void notifications() {
+        MailSettings mail = new MailSettings(true, "smtp.example.com", 465, MailSettings.Security.TLS,
+                "alex@example.com", "alex");
+        try (H2Vault vault = VaultFixture.create(folder)) {
+            JdbcTransactions transactions = new JdbcTransactions(vault.dataSource());
+            JdbcSettingsRepository settings = new JdbcSettingsRepository(transactions);
+            assertThat(transactions.inTransaction(settings::trayMode)).isFalse();
+            assertThat(transactions.inTransaction(settings::mail)).isEmpty();
+
+            transactions.run(() -> {
+                settings.saveTrayMode(true);
+                settings.saveMail(mail);
+            });
+
+            assertThat(transactions.inTransaction(settings::trayMode)).isTrue();
+            assertThat(transactions.inTransaction(settings::mail)).hasValue(mail);
         }
     }
 }

@@ -20,6 +20,7 @@ import jobassistant.infra.llm.TechnologyDictionary;
 import jobassistant.infra.vault.FileSkipNotices;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.testfixtures.ExtractionReplies;
+import jobassistant.testfixtures.FakeDesktop;
 import jobassistant.testfixtures.ImportFixtures;
 import jobassistant.testfixtures.VaultFixture;
 import jobassistant.ui.AutomationAdapters;
@@ -99,7 +100,7 @@ public final class M1Journey {
                 new AnalysisAdapters(new OllamaRequirementReader(), new OllamaDraftWriter(),
                         TechnologyDictionary.knownNames(), Runnable::run),
                 new MatchingAdapters(new BgeEmbeddingModel(), Runnable::run),
-                new AutomationAdapters((period, task) -> () -> { }, Runnable::run, new FileSkipNotices()), Runnable::run, Runnable::run);
+                new AutomationAdapters((period, task) -> () -> { }, Runnable::run, new FileSkipNotices()), new FakeDesktop().adapters(), Runnable::run, Runnable::run);
         try {
             app.ollama().address().set(ollama);
             app.start();

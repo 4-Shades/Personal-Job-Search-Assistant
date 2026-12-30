@@ -14,18 +14,22 @@ import jobassistant.app.knowledge.ManageEvidence;
 import jobassistant.app.knowledge.ManageProfile;
 import jobassistant.app.matching.ManageWeights;
 import jobassistant.app.matching.MatchEvidence;
+import jobassistant.app.notify.ManageNotifications;
+import jobassistant.app.notify.ReportFailure;
 import jobassistant.app.port.DocumentReader;
 import jobassistant.app.port.GitHubClient;
 import jobassistant.app.port.Notifier;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.setup.CheckOllama;
 import jobassistant.app.setup.ManageOllamaSettings;
+import jobassistant.app.workflow.RunRecorder;
 import jobassistant.app.workflow.Workflows;
 import jobassistant.domain.workflow.Workflow;
 import jobassistant.domain.workflow.WorkflowRun;
 import jobassistant.infra.document.DocxExporter;
 import jobassistant.ui.Async;
 import jobassistant.ui.AutomationAdapters;
+import jobassistant.ui.DesktopAdapters;
 import jobassistant.ui.automation.AutomationViewModel;
 import jobassistant.ui.document.DocumentsViewModel;
 import jobassistant.ui.github.GitHubImportViewModel;
@@ -35,8 +39,10 @@ import jobassistant.ui.jobs.SourcesViewModel;
 import jobassistant.ui.knowledge.EvidenceViewModel;
 import jobassistant.ui.knowledge.ImportViewModel;
 import jobassistant.ui.matching.WeightsViewModel;
+import jobassistant.ui.notifications.NotificationsViewModel;
 import jobassistant.ui.profile.ProfileViewModel;
 import jobassistant.ui.setup.OllamaCheckViewModel;
+import jobassistant.ui.tray.Tray;
 import jobassistant.wiring.AnalysisAdapters;
 import jobassistant.wiring.DiscoveryAdapters;
 import jobassistant.wiring.MatchingAdapters;
@@ -63,6 +69,10 @@ public final class MainViewModel {
     private final WeightsViewModel weights;
     private final SourcesViewModel sources;
     private final AutomationViewModel automation;
+    private final NotificationsViewModel notifications;
+    private final ReportFailure report;
+    private final Tray tray;
+    private final Executor background;
 
     /**
      * @param clock     the time and the user's time zone, for the date a job is found
@@ -70,10 +80,12 @@ public final class MainViewModel {
      * @param analysis  the model and the thread for job analysis and drafting
      * @param matching  the embedding model and the thread for evidence matching
      * @param automate  the timer and the thread for workflow runs
+     * @param desktop   the tray, starting at login and email
      */
     public MainViewModel(VaultSession session, CheckOllama checkOllama, DocumentReader documentReader,
             GitHubClient github, Clock clock, DiscoveryAdapters discovery, AnalysisAdapters analysis,
-            MatchingAdapters matching, AutomationAdapters automate, Executor background, Executor fx) {
+            MatchingAdapters matching, AutomationAdapters automate, DesktopAdapters desktop, Executor background,
+            Executor fx) {
         this.session = Objects.requireNonNull(session, "session");
         ManageOllamaSettings settings = new ManageOllamaSettings(session, checkOllama);
         // Checking stores what was typed first, so the banner and later LLM requests use the same endpoint.
@@ -92,6 +104,13 @@ public final class MainViewModel {
         this.githubImport = new GitHubImportViewModel(
                 new ImportRepositories(session.transactions(), github, account, session.evidence()), background, fx,
                 evidence::load);
+        this.background = background;
+        this.tray = desktop.tray();
+        this.report = new ReportFailure(session.transactions(), session.workflowRuns(), session.settings(),
+                session.credentials(), desktop.mail(), clock.getZone());
+        this.notifications = new NotificationsViewModel(new ManageNotifications(session.transactions(),
+                session.settings(), session.credentials(), desktop.mail()), desktop.loginStart(), tray::supported,
+                background, fx);
         WorkflowServices services = WorkflowServices.over(session, notifier(), clock, discovery, analysis, matching);
         ManageDocuments versions = services.versions();
         Workflows workflows = services.workflows();
@@ -119,6 +138,10 @@ public final class MainViewModel {
             @Override
             public void runFailed(WorkflowRun run) {
                 automation.runFailed(run);
+                // The user has just unlocked the vault, and sees the notice of a run that was cut off.
+                if (!run.message().equals(RunRecorder.INTERRUPTED)) {
+                    reportOutsideWindow(run);
+                }
             }
 
             @Override
@@ -126,6 +149,16 @@ public final class MainViewModel {
                 automation.runRecorded(run);
             }
         };
+    }
+
+    private void reportOutsideWindow(WorkflowRun run) {
+        if (report.isNews(run)) {
+            tray.notify(report.title(run), report.text(run));
+        }
+        Async.run(background, fx, () -> {
+            report.email(run);
+            return true;
+        }, sent -> { }, failure -> notifications.mailFailed(failure.getMessage()));
     }
 
     private void showResultsOf(Workflow workflow) {
@@ -147,6 +180,7 @@ public final class MainViewModel {
         sources.load();
         weights.load();
         githubSettings.load();
+        notifications.load();
         ollama.check();
         automation.start();
     }
@@ -195,6 +229,10 @@ public final class MainViewModel {
 
     public SourcesViewModel sources() {
         return sources;
+    }
+
+    public NotificationsViewModel notifications() {
+        return notifications;
     }
 
     public AutomationViewModel automation() {

@@ -23,5 +23,7 @@ public final class Launcher {
             System.exit(HeadlessApp.run());
         }
         Application.launch(JobAssistantApp.class, args);
+        // The tray icon has threads of its own that would keep the process alive.
+        System.exit(0);
     }
 }

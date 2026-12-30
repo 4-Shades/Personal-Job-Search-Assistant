@@ -5,12 +5,15 @@ import java.io.PrintStream;
 import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
+import jobassistant.app.notify.ReportFailure;
+import jobassistant.app.port.Notifier;
 import jobassistant.app.port.SkipNotice;
 import jobassistant.app.port.VaultSession;
-import jobassistant.app.workflow.HeadlessRunner;
 import jobassistant.app.workflow.HeadlessRunner.Outcome;
+import jobassistant.app.workflow.HeadlessRunner;
 import jobassistant.domain.workflow.WorkflowRun;
 import jobassistant.infra.config.PropertiesAppConfigStore;
+import jobassistant.infra.mail.SmtpMailSender;
 import jobassistant.infra.vault.FileSkipNotices;
 import jobassistant.infra.vault.H2Vaults;
 import jobassistant.infra.vault.VaultSettings;
@@ -56,10 +59,23 @@ public final class HeadlessApp {
     }
 
     private static List<WorkflowRun> runDue(VaultSession session, Clock clock) {
-        WorkflowServices services = WorkflowServices.over(session, failed -> { }, clock,
+        WorkflowServices services = WorkflowServices.over(session,
+                emailing(new ReportFailure(session.transactions(), session.workflowRuns(), session.settings(),
+                        session.credentials(), new SmtpMailSender(), clock.getZone()), System.out), clock,
                 DiscoveryAdapters.production(), AnalysisAdapters.production(), MatchingAdapters.production());
         services.recorder().endInterrupted();
         return services.scheduler().runDue();
+    }
+
+    /** Without a window there is no tray either, but the user may have switched email on (SRS-6). */
+    static Notifier emailing(ReportFailure report, PrintStream out) {
+        return failed -> {
+            try {
+                report.email(failed);
+            } catch (RuntimeException e) {
+                out.println("The email about a failed run was not sent.");
+            }
+        };
     }
 
     static int report(Outcome outcome, PrintStream out) {

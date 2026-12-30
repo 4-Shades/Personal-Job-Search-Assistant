@@ -2,6 +2,7 @@ package jobassistant.ui;
 
 import java.nio.file.Path;
 import javafx.application.Application;
+import javafx.application.Platform;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.stage.Stage;
@@ -28,9 +29,12 @@ public class JobAssistantApp extends Application {
     private Stage stage;
     private Wiring wiring;
     private MainViewModel main;
+    private boolean quitting;
+    private boolean toldAboutTray;
 
     @Override
     public void start(Stage primaryStage) {
+        Platform.setImplicitExit(false); // A closed window can stay in the tray (SRS-61).
         start(primaryStage, Wiring.production());
     }
 
@@ -39,7 +43,7 @@ public class JobAssistantApp extends Application {
         this.stage = primaryStage;
         this.wiring = adapters;
         stage.setTitle(TITLE);
-        stage.setOnHidden(event -> lock());
+        stage.setOnHidden(event -> closed());
         switch (new Unlock(wiring.vaults(), wiring.config()).start()) {
             case StartState.NeedsSetup setup -> showSetup(setup.notice());
             case StartState.NeedsUnlock unlock -> showUnlock(unlock.dataFolder());
@@ -69,8 +73,9 @@ public class JobAssistantApp extends Application {
     private void showMain(VaultSession session) {
         main = new MainViewModel(session, new CheckOllama(wiring.health()), wiring.documentReader(),
                 wiring.github(), wiring.clock(), wiring.discovery(), wiring.analysis(), wiring.matching(),
-                wiring.automation(), wiring.background(), wiring.fx());
+                wiring.automation(), wiring.desktop(), wiring.background(), wiring.fx());
         show(new MainView(main, wiring.importPicker(), wiring.savePicker()).root());
+        wiring.desktop().tray().show(() -> wiring.fx().execute(this::open), () -> wiring.fx().execute(this::quit));
         main.start();
     }
 
@@ -78,10 +83,45 @@ public class JobAssistantApp extends Application {
         stage.setScene(new Scene(root, WIDTH, HEIGHT));
     }
 
+    /** The window was closed: stay in the tray if the user wants that, or end. */
+    private void closed() {
+        if (!quitting && main != null && main.notifications().staysInTray()) {
+            if (!toldAboutTray) {
+                toldAboutTray = true;
+                wiring.desktop().tray().notify("Still running", "Scheduled runs go on, and the vault stays unlocked."
+                        + " Use this icon to open the window or to quit.");
+            }
+            return;
+        }
+        try {
+            lock();
+        } finally {
+            wiring.desktop().exit().run();
+        }
+    }
+
+    private void open() {
+        stage.show();
+        stage.setIconified(false);
+        stage.toFront();
+        stage.requestFocus();
+    }
+
+    private void quit() {
+        quitting = true;
+        if (stage.isShowing()) {
+            stage.hide(); // calls closed()
+        } else {
+            closed();
+        }
+    }
+
     private void lock() {
         if (main != null) {
-            main.close();
+            MainViewModel closing = main;
             main = null;
+            wiring.desktop().tray().remove();
+            closing.close();
         }
     }
 }

@@ -12,6 +12,7 @@ import jobassistant.app.port.DocumentVersions;
 import jobassistant.app.port.DuplicateReviews;
 import jobassistant.app.port.EvidenceRepository;
 import jobassistant.app.port.JobRepository;
+import jobassistant.app.port.MailSettings;
 import jobassistant.app.port.OllamaEndpoint;
 import jobassistant.app.port.PassphraseRejectedException;
 import jobassistant.app.port.ProfileRepository;
@@ -92,6 +93,28 @@ public final class FakeVaults implements Vaults {
         private OllamaEndpoint endpoint = OllamaEndpoint.defaults();
         private Weights weights = Weights.defaults();
         private final Map<Workflow, Schedule> schedules = new HashMap<>();
+        private boolean trayMode;
+        private MailSettings mail;
+
+        @Override
+        public synchronized boolean trayMode() {
+            return trayMode;
+        }
+
+        @Override
+        public synchronized void saveTrayMode(boolean on) {
+            trayMode = on;
+        }
+
+        @Override
+        public synchronized Optional<MailSettings> mail() {
+            return Optional.ofNullable(mail);
+        }
+
+        @Override
+        public synchronized void saveMail(MailSettings newMail) {
+            mail = newMail;
+        }
 
         @Override
         public synchronized Schedule schedule(Workflow workflow) {

@@ -9,13 +9,21 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import jobassistant.app.notify.ManageNotifications;
+import jobassistant.app.notify.ReportFailure;
+import jobassistant.app.port.MailSettings;
+import jobassistant.app.port.Notifier;
 import jobassistant.app.port.SkipNotice;
+import jobassistant.app.port.VaultSession;
 import jobassistant.app.workflow.HeadlessRunner.Outcome;
 import jobassistant.domain.workflow.StartedBy;
 import jobassistant.domain.workflow.Workflow;
 import jobassistant.domain.workflow.WorkflowRun;
+import jobassistant.testfixtures.FakeDesktop;
+import jobassistant.testfixtures.FakeVaults;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -68,5 +76,27 @@ class HeadlessAppTest {
 
         assertThat(printed.toString(StandardCharsets.UTF_8).strip())
                 .isEqualTo("Resumes and cover letters: failed. See the run log in the application.");
+    }
+
+    @Test
+    @Tag("SRS-6")
+    @DisplayName("a failed run is emailed if the user wants that, and a mail server that refuses does not stop the run")
+    void emails() {
+        VaultSession vault = new FakeVaults().create(Path.of("data"), "correct horse".toCharArray());
+        FakeDesktop mail = new FakeDesktop();
+        new ManageNotifications(vault.transactions(), vault.settings(), vault.credentials(), mail).saveMail(
+                new MailSettings(true, "smtp.example.com", 587, MailSettings.Security.STARTTLS, "alex@example.com",
+                        "alex"), "secret");
+        Notifier notifier = HeadlessApp.emailing(new ReportFailure(vault.transactions(), vault.workflowRuns(),
+                vault.settings(), vault.credentials(), mail, ZoneOffset.UTC), new PrintStream(printed, true));
+        WorkflowRun failed = WorkflowRun.start(Workflow.DISCOVERY, StartedBy.SCHEDULE, Optional.empty(), Instant.EPOCH)
+                .failed(Instant.EPOCH, "Bad");
+
+        notifier.runFailed(failed);
+        assertThat(mail.mails).hasSize(1);
+        mail.refuse = "smtp.example.com said no to alex";
+        notifier.runFailed(failed);
+
+        assertThat(printed.toString().strip()).isEqualTo("The email about a failed run was not sent.");
     }
 }

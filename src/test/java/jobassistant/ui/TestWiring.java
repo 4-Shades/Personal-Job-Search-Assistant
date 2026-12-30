@@ -10,6 +10,7 @@ import jobassistant.infra.document.DocumentFileReader;
 import jobassistant.infra.github.GitHubApiClient;
 import jobassistant.infra.vault.FileSkipNotices;
 import jobassistant.infra.vault.H2Vaults;
+import jobassistant.testfixtures.FakeDesktop;
 import jobassistant.testfixtures.HashEmbeddingModel;
 import jobassistant.testfixtures.NoDraftWriter;
 import jobassistant.testfixtures.RecordingHttpGateway;
@@ -47,6 +48,7 @@ final class TestWiring {
                     throw new LlmUnavailableException("No model in this test", null);
                 }, new NoDraftWriter(), Set.of(), Runnable::run),
                 new MatchingAdapters(new HashEmbeddingModel(), Runnable::run),
-                new AutomationAdapters((period, task) -> () -> { }, Runnable::run, new FileSkipNotices()));
+                new AutomationAdapters((period, task) -> () -> { }, Runnable::run, new FileSkipNotices()),
+                new FakeDesktop().adapters());
     }
 }
