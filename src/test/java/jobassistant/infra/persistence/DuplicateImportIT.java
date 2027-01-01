@@ -61,7 +61,7 @@ class DuplicateImportIT {
             Listing other = aListing().source("Example RSS", "rss-9").url("https://b.example/9").build();
             Job second = ((IntakeOutcome.Saved) intake(session).accept(other)).job();
             ManageJobs manage = new ManageJobs(session.transactions(), session.jobs(), session.duplicates(),
-                    session.documentVersions());
+                    session.documentVersions(), session.applications());
 
             manage.merge(second.id(), first.id(), UserEditFixture.token());
 

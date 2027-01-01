@@ -17,6 +17,7 @@ import java.util.Optional;
 import jobassistant.domain.document.DocumentKind;
 import jobassistant.domain.document.DocumentVersionId;
 import jobassistant.domain.job.JobId;
+import jobassistant.testfixtures.InMemoryApprovals;
 import jobassistant.testfixtures.UserApprovalFixture;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -33,7 +34,7 @@ class ApprovalGateTest {
 
     private static final Instant NOW = Instant.parse("2027-01-15T08:00:00Z");
 
-    private final ApprovalGate gate = new ApprovalGate(Clock.fixed(NOW, ZoneOffset.UTC));
+    private final ApprovalGate gate = new ApprovalGate(new InMemoryApprovals(), Clock.fixed(NOW, ZoneOffset.UTC));
     private final ApplicationPackage prepared = aPackage().field("expectedSalary", "40000").build();
 
     private void approve(ApplicationPackage application) {

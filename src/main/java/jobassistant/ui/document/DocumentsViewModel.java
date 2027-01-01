@@ -154,7 +154,7 @@ public final class DocumentsViewModel {
     }
 
     private static String name(JobRow row) {
-        return row.job().title().orElse("Untitled job") + row.job().company().map(name -> " at " + name).orElse("");
+        return JobRow.nameOf(row.job());
     }
 
     private void showVersions(DocumentVersionId select) {

@@ -34,7 +34,8 @@ final class JobsFixture {
     private final HashEmbeddingModel embedding = new HashEmbeddingModel();
 
     final JobsViewModel model = new JobsViewModel(
-            new ManageJobs(vault.transactions(), vault.jobs(), vault.duplicates(), vault.documentVersions()),
+            new ManageJobs(vault.transactions(), vault.jobs(), vault.duplicates(), vault.documentVersions(),
+                    vault.applications()),
             new JobIntake(vault.transactions(), vault.jobs(), vault.duplicates(), clock),
             new AnalyzeJob(vault.transactions(), vault.jobs(), vault.settings(),
                     (endpoint, description, attempt) -> reader.read(endpoint, description, attempt))::analyze,

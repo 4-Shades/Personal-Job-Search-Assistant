@@ -5,6 +5,9 @@ import com.tngtech.archunit.core.domain.JavaAccess;
 import jobassistant.app.port.SubmissionChannel;
 import jobassistant.domain.UserApproval;
 import jobassistant.domain.UserEdit;
+import jobassistant.domain.application.ApplicationPackage;
+import jobassistant.domain.application.Approval;
+import jobassistant.domain.application.Approvals;
 import jobassistant.domain.evidence.EvidenceItem;
 import jobassistant.domain.profile.CandidateProfile;
 
@@ -29,11 +32,18 @@ final class Targets {
             access -> access.getTargetOwner().isAssignableTo(SubmissionChannel.class)
                     && access.getName().equals("submit"));
 
+    /** {@link Approvals#save}, on the store or any adapter: only the gate, which needs the user's token. */
+    static final DescribedPredicate<JavaAccess<?>> SAVE_APPROVAL = DescribedPredicate.describe(
+            "Approvals.save",
+            access -> access.getTargetOwner().isAssignableTo(Approvals.class) && access.getName().equals("save"));
+
     /** The {@code restore} methods that rebuild stored items: only persistence may call them. */
     static final DescribedPredicate<JavaAccess<?>> RESTORE = DescribedPredicate.describe(
-            "EvidenceItem.restore or CandidateProfile.restore",
+            "EvidenceItem, CandidateProfile, ApplicationPackage or Approval.restore",
             access -> (access.getTargetOwner().isEquivalentTo(EvidenceItem.class)
-                    || access.getTargetOwner().isEquivalentTo(CandidateProfile.class))
+                    || access.getTargetOwner().isEquivalentTo(CandidateProfile.class)
+                    || access.getTargetOwner().isEquivalentTo(ApplicationPackage.class)
+                    || access.getTargetOwner().isEquivalentTo(Approval.class))
                     && access.getName().equals("restore"));
 
     private Targets() {

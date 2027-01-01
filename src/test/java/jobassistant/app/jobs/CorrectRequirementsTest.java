@@ -15,6 +15,7 @@ import jobassistant.domain.job.JobRequirement;
 import jobassistant.domain.job.RequirementCategory;
 import jobassistant.domain.job.WorkArrangement;
 import jobassistant.testfixtures.ImmediateTransactions;
+import jobassistant.testfixtures.InMemoryApplications;
 import jobassistant.testfixtures.InMemoryDocumentVersions;
 import jobassistant.testfixtures.InMemoryDuplicateReviews;
 import jobassistant.testfixtures.InMemoryJobRepository;
@@ -37,7 +38,7 @@ class CorrectRequirementsTest {
     private final InMemoryJobRepository store = new InMemoryJobRepository();
     private final ManageJobs manage =
             new ManageJobs(new ImmediateTransactions(), store, new InMemoryDuplicateReviews(),
-                    new InMemoryDocumentVersions());
+                    new InMemoryDocumentVersions(), new InMemoryApplications());
 
     private Job saved(AnalysisState state, JobRequirement... requirements) {
         Job job = aJob().build().withRequirements(List.of(requirements), state);

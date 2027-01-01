@@ -262,12 +262,7 @@ public final class ReviewViewModel {
 
     /** A file name such as "Resume - Backend Developer at Acme Corp.docx". */
     public String suggestedName() {
-        if (version == null) {
-            return "";
-        }
-        String name = (version.kind().label() + " - " + jobName).replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]+", " ").strip()
-                .replaceAll("\\s+", " ");
-        return (name.length() > 100 ? name.substring(0, 100).strip() : name) + ".docx";
+        return version == null ? "" : FileNames.of(version.kind(), jobName);
     }
 
     /** Writes the shown version to the file. */
@@ -287,7 +282,7 @@ public final class ReviewViewModel {
         }, failure -> {
             exporting.set(false);
             message.set(switch (failure) {
-                case UnsupportedClaimsException unsupported -> unsupported.getMessage();
+                case UnsupportedClaimsException unsupported -> "Not exported. " + unsupported.getMessage();
                 case UncheckedIOException io -> "The file could not be written. If it is open in another program,"
                         + " close it there, or choose another place.";
                 default -> "The document could not be exported.";

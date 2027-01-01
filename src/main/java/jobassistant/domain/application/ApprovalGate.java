@@ -1,8 +1,6 @@
 package jobassistant.domain.application;
 
 import java.time.Clock;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import jobassistant.domain.UserApproval;
@@ -14,9 +12,11 @@ import jobassistant.domain.UserApproval;
 public final class ApprovalGate {
 
     private final Clock clock;
-    private final Map<PackageId, Approval> approvals = new HashMap<>();
+    private final Approvals approvals;
 
-    public ApprovalGate(Clock clock) {
+    /** @param approvals where approvals are kept; only this class adds to it */
+    public ApprovalGate(Approvals approvals, Clock clock) {
+        this.approvals = Objects.requireNonNull(approvals, "approvals");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -25,13 +25,13 @@ public final class ApprovalGate {
         Objects.requireNonNull(application, "application");
         Objects.requireNonNull(approval, "approval");
         Approval given = new Approval(application.id(), application.hash(), clock.instant());
-        approvals.put(application.id(), given);
+        approvals.save(given);
         return given;
     }
 
     /** The approval of exactly this content, if there is one. */
     public synchronized Optional<Approval> approvalOf(ApplicationPackage application) {
-        return Optional.ofNullable(approvals.get(application.id()))
+        return approvals.find(application.id())
                 .filter(approval -> approval.hash().equals(application.hash()));
     }
 

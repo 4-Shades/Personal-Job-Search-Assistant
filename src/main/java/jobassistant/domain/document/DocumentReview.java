@@ -126,7 +126,7 @@ public final class DocumentReview {
             reasons.add("The " + field.kind() + " is no longer in your profile as written");
         }
         if (!reasons.isEmpty()) {
-            throw new UnsupportedClaimsException("Not exported. Remove or support these first:\n"
+            throw new UnsupportedClaimsException("Remove or support these first:\n"
                     + String.join("\n", reasons));
         }
     }

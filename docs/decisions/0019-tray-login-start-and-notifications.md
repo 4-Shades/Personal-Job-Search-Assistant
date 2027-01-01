@@ -1,6 +1,6 @@
 # 0019: Tray, start at login and notifications
 
-- **Status:** Proposed (needs the product owner's review, above all email and the vault staying unlocked in the tray)
+- **Status:** Accepted by the product owner, 2026-12-30
 - **Date:** 2026-12-30
 - **Phase:** 23
 - **Requirements:** SRS-6, SRS-61, SRS-64, SRS-85, SRS-86

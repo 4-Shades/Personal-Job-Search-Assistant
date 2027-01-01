@@ -114,6 +114,11 @@ public final class ManageDocuments {
         return transactions.inTransaction(profiles::loadContact);
     }
 
+    /** @throws jobassistant.domain.document.UnsupportedClaimsException if a claim or field is not supported now */
+    public void requireExportable(DocumentVersion version) {
+        exportableLines(version);
+    }
+
     /**
      * What an exported file shows.
      *

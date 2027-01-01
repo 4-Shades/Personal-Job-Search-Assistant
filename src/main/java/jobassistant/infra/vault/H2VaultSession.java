@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.Optional;
+import jobassistant.app.port.Applications;
 import jobassistant.app.port.CredentialStore;
 import jobassistant.app.port.DocumentStore;
 import jobassistant.app.port.DocumentVersions;
@@ -13,10 +14,14 @@ import jobassistant.app.port.JobRepository;
 import jobassistant.app.port.ProfileRepository;
 import jobassistant.app.port.SettingsRepository;
 import jobassistant.app.port.SourceRepository;
+import jobassistant.app.port.SubmissionLog;
 import jobassistant.app.port.TargetsRepository;
 import jobassistant.app.port.Transactions;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.port.WorkflowRuns;
+import jobassistant.domain.application.Approvals;
+import jobassistant.infra.persistence.JdbcApplications;
+import jobassistant.infra.persistence.JdbcApprovals;
 import jobassistant.infra.persistence.JdbcCredentialStore;
 import jobassistant.infra.persistence.JdbcDocumentStore;
 import jobassistant.infra.persistence.JdbcDocumentVersions;
@@ -26,6 +31,7 @@ import jobassistant.infra.persistence.JdbcJobRepository;
 import jobassistant.infra.persistence.JdbcProfileRepository;
 import jobassistant.infra.persistence.JdbcSettingsRepository;
 import jobassistant.infra.persistence.JdbcSourceRepository;
+import jobassistant.infra.persistence.JdbcSubmissionLog;
 import jobassistant.infra.persistence.JdbcTargetsRepository;
 import jobassistant.infra.persistence.JdbcTransactions;
 import jobassistant.infra.persistence.JdbcWorkflowRuns;
@@ -45,6 +51,9 @@ final class H2VaultSession implements VaultSession {
     private final TargetsRepository targets;
     private final DocumentStore documents;
     private final DocumentVersions documentVersions;
+    private final Applications applications;
+    private final Approvals approvals;
+    private final SubmissionLog submissionLog;
     private final CredentialStore credentials;
     private final WorkflowRuns workflowRuns;
 
@@ -61,6 +70,9 @@ final class H2VaultSession implements VaultSession {
         this.targets = new JdbcTargetsRepository(transactions);
         this.documents = new JdbcDocumentStore(transactions, Clock.systemUTC());
         this.documentVersions = new JdbcDocumentVersions(transactions);
+        this.applications = new JdbcApplications(transactions);
+        this.approvals = new JdbcApprovals(transactions);
+        this.submissionLog = new JdbcSubmissionLog(transactions);
         this.credentials = new JdbcCredentialStore(transactions, Clock.systemUTC());
         this.workflowRuns = new JdbcWorkflowRuns(transactions);
     }
@@ -118,6 +130,21 @@ final class H2VaultSession implements VaultSession {
     @Override
     public DocumentVersions documentVersions() {
         return documentVersions;
+    }
+
+    @Override
+    public Applications applications() {
+        return applications;
+    }
+
+    @Override
+    public Approvals approvals() {
+        return approvals;
+    }
+
+    @Override
+    public SubmissionLog submissionLog() {
+        return submissionLog;
     }
 
     @Override

@@ -62,12 +62,23 @@ public final class ApplicationPackage {
         return new ApplicationPackage(id, job, 0, destination, documents, fields);
     }
 
+    /** Rebuilds a stored package with the revision it had. For persistence only. */
+    public static ApplicationPackage restore(PackageId id, JobId job, long revision, Optional<URI> destination,
+            List<PackagedDocument> documents, Map<String, String> fields) {
+        return new ApplicationPackage(id, job, revision, destination, documents, fields);
+    }
+
     public PackageId id() {
         return id;
     }
 
     public JobId job() {
         return job;
+    }
+
+    /** Counts the changes since the package was prepared. */
+    public long revision() {
+        return revision;
     }
 
     public Optional<URI> destination() {

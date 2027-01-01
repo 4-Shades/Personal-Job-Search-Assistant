@@ -30,6 +30,11 @@ public record JobRow(Job job, List<DuplicateFlag> flags, ZoneId zone, Optional<J
         Objects.requireNonNull(match, "match");
     }
 
+    /** Such as "Backend Developer at Acme Corp". */
+    public static String nameOf(Job job) {
+        return job.title().orElse("Untitled job") + job.company().map(company -> " at " + company).orElse("");
+    }
+
     public String title() {
         return job.title().orElse(NOT_STATED);
     }

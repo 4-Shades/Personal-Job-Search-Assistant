@@ -1,16 +1,19 @@
 package jobassistant.testfixtures;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import jobassistant.app.port.LoginStart;
 import jobassistant.app.port.MailFailedException;
 import jobassistant.app.port.MailSender;
 import jobassistant.app.port.MailSettings;
+import jobassistant.app.port.PageNotOpenedException;
+import jobassistant.app.port.PageOpener;
 import jobassistant.ui.DesktopAdapters;
 import jobassistant.ui.tray.Tray;
 
-/** A tray, startup apps and a mail server that only record what they are asked. */
-public final class FakeDesktop implements Tray, LoginStart, MailSender {
+/** A tray, startup apps, a mail server and a browser that only record what they are asked. */
+public final class FakeDesktop implements Tray, LoginStart, MailSender, PageOpener {
 
     /** One email. */
     public record Mail(MailSettings settings, String password, String subject, String text) {
@@ -18,16 +21,17 @@ public final class FakeDesktop implements Tray, LoginStart, MailSender {
 
     public final List<String> notifications = new ArrayList<>();
     public final List<Mail> mails = new ArrayList<>();
+    public final List<URI> pages = new ArrayList<>();
     public boolean traySupported = true;
     public boolean atLogin;
-    /** If set, startup apps and the mail server refuse with this message. */
+    /** If set, startup apps, the mail server and the browser refuse with this message. */
     public String refuse;
     public int exits;
     public Runnable open;
     public Runnable quit;
 
     public DesktopAdapters adapters() {
-        return new DesktopAdapters(this, this, this, () -> exits++);
+        return new DesktopAdapters(this, this, this, this, () -> exits++);
     }
 
     public boolean iconShown() {
@@ -67,6 +71,14 @@ public final class FakeDesktop implements Tray, LoginStart, MailSender {
             throw new LoginStartException(refuse, null);
         }
         atLogin = on;
+    }
+
+    @Override
+    public void open(URI page) {
+        if (refuse != null) {
+            throw new PageNotOpenedException(refuse, null);
+        }
+        pages.add(page);
     }
 
     @Override

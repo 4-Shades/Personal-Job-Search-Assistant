@@ -127,7 +127,7 @@ class TrayModeTest {
     void closingWindowKeepsSchedulerRunning(FxRobot robot) {
         unlock(robot);
         Keys.tabTo(robot, stage, "#mainTabs");
-        robot.type(KeyCode.RIGHT, 4);
+        robot.type(KeyCode.RIGHT, 5);
         Keys.tabTo(robot, stage, "#trayMode");
         robot.type(KeyCode.SPACE);
         waitForFxEvents();

@@ -105,7 +105,7 @@ class AutomationFlowTest {
         robot.write(VaultFixture.PASSPHRASE).type(KeyCode.ENTER);
         waitForFxEvents();
         Keys.tabTo(robot, stage, "#mainTabs");
-        robot.type(KeyCode.RIGHT, 5);
+        robot.type(KeyCode.RIGHT, 6);
         waitForFxEvents();
 
         assertThat(robot.lookup("#runNotice").queryAs(Labeled.class).getText())

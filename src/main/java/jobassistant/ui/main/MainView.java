@@ -11,6 +11,7 @@ import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.VBox;
 import jobassistant.ui.FilePicker;
 import jobassistant.ui.SavePicker;
+import jobassistant.ui.application.ApplicationsView;
 import jobassistant.ui.automation.AutomationView;
 import jobassistant.ui.document.DocumentsView;
 import jobassistant.ui.github.GitHubViews;
@@ -42,12 +43,21 @@ public final class MainView {
                 NotificationsView.settings(model.notifications()));
         settings.setPadding(new Insets(12));
 
+        Tab applications = tab("applicationsTab", "Applications",
+                new ApplicationsView(model.applications(), savePicker).root());
+        // Jobs may have been merged and documents saved since it was last shown.
+        applications.selectedProperty().addListener((observable, was, shown) -> {
+            if (shown) {
+                model.applications().load();
+            }
+        });
         TabPane tabs = new TabPane(
                 tab("knowledgeTab", "Knowledge base", new EvidenceView(model.evidence(), model.importer(), importPicker,
                         GitHubViews.picker(model.githubImport())).root()),
                 tab("profileTab", "Profile", new ProfileView(model.profile()).root()),
                 tab("jobsTab", "Jobs", new JobsView(model.jobs(), model.sources()).root()),
                 tab("documentsTab", "Documents", new DocumentsView(model.documents(), savePicker).root()),
+                applications,
                 tab("settingsTab", "Settings", scrolling(settings)),
                 tab("automationTab", "Automation", new AutomationView(model.automation()).root()));
         tabs.setId("mainTabs");

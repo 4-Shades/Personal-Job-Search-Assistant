@@ -12,6 +12,8 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -24,6 +26,11 @@ import javafx.scene.control.TableView;
 import javafx.scene.input.KeyCode;
 import javafx.stage.Stage;
 import jobassistant.app.port.VaultSession;
+import jobassistant.domain.application.Application;
+import jobassistant.domain.application.ApplicationPackage;
+import jobassistant.domain.application.PackageId;
+import jobassistant.domain.application.PackagedDocument;
+import jobassistant.domain.document.DocumentKind;
 import jobassistant.domain.document.DocumentVersion;
 import jobassistant.domain.document.DocumentVersionId;
 import jobassistant.domain.document.Section;
@@ -92,7 +99,7 @@ class KeyboardReachFlowTest {
 
         TabPane tabs = robot.lookup("#mainTabs").queryAs(TabPane.class);
         assertThat(tabs.getTabs()).extracting(Tab::getText)
-                .containsExactly("Knowledge base", "Profile", "Jobs", "Documents", "Settings", "Automation");
+                .containsExactly("Knowledge base", "Profile", "Jobs", "Documents", "Applications", "Settings", "Automation");
         for (Tab tab : tabs.getTabs()) {
             robot.interact(() -> {
                 tabs.getSelectionModel().select(tab);
@@ -161,7 +168,11 @@ class KeyboardReachFlowTest {
         session.evidence().save(anEvidence().inferred().skill("Python").build());
         session.profile().save(aProfile().employment(acme).build());
         session.jobs().save(job);
-        session.documentVersions().add(new DocumentVersion(DocumentVersionId.random(), job.id(), 1,
-                aResume().field(acme).claim(Section.SKILLS, "Java", java).build(), Instant.EPOCH));
+        DocumentVersion resume = new DocumentVersion(DocumentVersionId.random(), job.id(), 1,
+                aResume().field(acme).claim(Section.SKILLS, "Java", java).build(), Instant.EPOCH);
+        session.documentVersions().add(resume);
+        session.applications().save(new Application(ApplicationPackage.prepare(PackageId.random(), job.id(),
+                Optional.empty(), List.of(new PackagedDocument(DocumentKind.RESUME, resume.id(), new byte[] {1})),
+                Map.of("Email", "juan@example.com")), Instant.EPOCH, Optional.empty()));
     }
 }

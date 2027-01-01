@@ -29,7 +29,20 @@ public final class ExportDocument {
      */
     public void export(DocumentVersion version, Path target) {
         Objects.requireNonNull(target, "target");
-        byte[] content = exporter.export(documents.exportableLines(version));
+        write(content(version), target);
+    }
+
+    /**
+     * The file's bytes, after the same check.
+     *
+     * @throws jobassistant.domain.document.UnsupportedClaimsException if a claim or field is not supported
+     */
+    public byte[] content(DocumentVersion version) {
+        return exporter.export(documents.exportableLines(version));
+    }
+
+    /** @throws UncheckedIOException if the file could not be written; an existing file is then unchanged */
+    public static void write(byte[] content, Path target) {
         try {
             // Written beside the target first, so a failure never leaves half a document.
             Path partial = Files.createTempFile(target.toAbsolutePath().getParent(), "export", ".tmp");

@@ -45,6 +45,7 @@ These are the replaceable parts named in SRS 1.3, plus the extra seams needed to
 | `DocumentExporter` | `DocxExporter`, `PdfExporter` | `CapturingExporter` | Export blocked on flagged claims |
 | `Clock` (date found, phase 12) | `Clock.systemDefaultZone()` | `Clock.fixed`, `SteppingClock` (one minute per read); `MutableClock` later | Date found in the user's zone; schedules, reminders, missed reminders |
 | `Tray`, `LoginStart`, `MailSender` (done, phase 23) | `AwtTray`, `WindowsLoginStart`, `SmtpMailSender` | `FakeDesktop`, which records all three | Failure and reminder notifications; no email while it is off |
+| `PageOpener` (done, phase 24) | `BrowserPageOpener` | `FakeDesktop` | The job's page opens only for an approved application, with the address only |
 | `Notifier` (done, phase 21) | A notice in the window, the tray and email (`MainViewModel`); email only (`HeadlessApp`) | A list of the failed runs in `WorkflowsFixture` | Failed runs are reported |
 | `Vaults` refusing a vault in use, `SkipNotices` (done, phase 22) | `VaultLock` inside `H2Vault`, `FileSkipNotices` | `FakeVaults.openElsewhere`, a list | Single writer (V12) |
 | `BrowserLauncher` | `DesktopBrowserLauncher` | `RecordingBrowserLauncher` | Manual submission opens the page |
@@ -109,7 +110,7 @@ Note on 1.11: approval and submission are Phase 2 features, but SRS-92 requires 
 | 2.1 Scheduler (done, phase 21) | 20, 60 | `SchedulerTest.runsDueTaskOnceAfterMissedIntervals` |
 | 2.2 Single writer and headless (done, phase 22) | 62, 63 | `HeadlessRunnerTest.skipsAndLeavesNoticeWhenLocked` |
 | 2.3 Workflow runs and retry (done, phase 21) | 64, 65 | `WorkflowRunTest.retryDoesNotResaveStoredJobs` |
-| 2.4 Packages and submission | 45–48, 50, 51 | `SubmitApplicationTest.refusesUnapprovedPackage` |
+| 2.4 Packages and submission (done, phase 24) | 45–48, 50, 51 | `SubmitApplicationTest.refusesUnapprovedPackage` |
 | 2.5 Tracking | 52, 53 | `ApplicationStatusTest.historyKeepsEveryChangeWithDate` |
 | 2.6 Reminders | 54, 55, 6 | `ReminderServiceTest.showsRemindersMissedWhileClosed` |
 | 2.7 Tray and login start (done, phase 23) | 61 | `TrayModeTest.closingWindowKeepsSchedulerRunning` |
@@ -283,7 +284,7 @@ The LLM may help find which evidence a drafted sentence relies on, but the final
 
 An approval is bound to a content hash of the package: document version identifiers, the bytes of each document and the field values. Any change gives a different hash, and the approval no longer matches.
 
-Checked in phase 17 (`ApprovalGateTest`, `SubmitApplicationTest`, `ArchitectureTest`; decision 0013). Phase 24 connects the gate to the interface and the vault.
+Checked in phase 17 (`ApprovalGateTest`, `SubmitApplicationTest`, `ArchitectureTest`; decision 0013). Phase 24 connected the gate to the interface and the vault (decision 0020).
 
 - [x] a new package is not approved
 - [x] approving records the approval time and the package hash
@@ -297,6 +298,11 @@ Checked in phase 17 (`ApprovalGateTest`, `SubmitApplicationTest`, `ArchitectureT
 - [x] a submission whose outcome is unknown is not retried automatically (SRS-65, assumption A10)
 - [x] added: only `SubmitApplication` may call a `SubmissionChannel` (SRS-46)
 - [x] added: changing a value and changing it back needs approval again (SRS-47)
+- [x] added (phase 24): an approval still counts after a restart, and only for the unchanged package (`JdbcApplicationsIT`)
+- [x] added (phase 24): the warning about an earlier application comes before the approval, and "Cancel" approves nothing (`ManageApplicationsTest`, `ApplicationsViewModelTest`)
+- [x] added (phase 24): neither opening the application page nor marking it applied works without approval, and each request is recorded as refused (`ApplyManuallyTest`)
+- [x] added (phase 24): marking it applied records the time and the document versions, once (SRS-50) (`ApplyManuallyTest`)
+- [x] added (phase 24): only the gate stores approvals, and only the interface reaches the use cases for applications (`ArchitectureTest`)
 
 ```java
 @Test
@@ -305,7 +311,7 @@ Checked in phase 17 (`ApprovalGateTest`, `SubmitApplicationTest`, `ArchitectureT
 void changeAfterApprovalVoidsIt() {
     var channel = new RecordingSubmissionChannel();
     var pkg = aPackage().field("expectedSalary", "40000").build();
-    var gate = new ApprovalGate(clock);
+    var gate = new ApprovalGate(new InMemoryApprovals(), clock);
 
     gate.approve(pkg, UserApprovalFixture.token());
     ApplicationPackage edited = pkg.withField("expectedSalary", "45000");
@@ -447,6 +453,7 @@ Changes only the user may make take a `UserEdit` token: entering an item by hand
 | `JdbcSourceRepositoryIT` (done, phase 13) | The source list round-trips with permission and interval, in order, names unique without regard to case (migration V7) | 14 |
 | `JdbcWorkflowRunsIT` (done, phase 21) | Runs and schedules survive a restart; runs for one job do not count as the last run (migration V9) | 20, 64 |
 | `VaultLockedIT` (done, phase 21) | After locking, background work gets no connection and the vault file stays closed | 58, V11 |
+| `JdbcApplicationsIT` (done, phase 24) | Applications, approvals and attempts survive a restart; a change voids the approval; a refused request stays recorded (migration V10) | 45, 46, 47, 50 |
 | `SmtpMailSenderIT` (done, phase 23) | An email arrives over STARTTLS and TLS at a local server with a real certificate; a server without encryption or with the wrong name gets no user name, password or text | 6, 85 |
 | `HtmlSanitizerIT` (done, phase 14) | Script tags, event attributes, `javascript:` links and trackers in a feed and a career page are gone from what is stored; a `javascript:` job URL is refused | 88 |
 | `BgeEmbeddingModelIT` (done, phase 15) | The in-process embedding model works, and loading it contacts nothing, checked in a separate process with a control | 31, 86, V8 |
@@ -506,7 +513,7 @@ View models hold all logic, and their tests are plain JUnit tests. TestFX tests 
 | V1 Claim traceability | `ClaimTraceabilityLlmTest` plus manual inspection of the 10 resumes | llm, inspection |
 | V2 Missing qualification | `MissingQualificationAcceptanceTest` | acceptance |
 | V3 Duplicate import | `JobDeduplicatorTest`, `JobIntakeTest`, `DuplicateImportIT` (real vault, default build); discovery adds its own in phase 13 | unit, integration |
-| V4 Approval gate | `ApprovalGateTest`, `SubmitApplicationTest` | unit, use case |
+| V4 Approval gate | `ApprovalGateTest`, `SubmitApplicationTest`, `ApplyManuallyTest`, `ApplicationFlowTest` | unit, use case, ui |
 | V5 Prompt injection | `AnalyzeJobTest` (prompt shape), `PlantedInstructionsTest`, `ArchitectureTest` (analysis and drafting reach no other use case), `GenerateDocumentsTest`, `PromptInjectionLlmTest` | use case, unit, llm |
 | V6 Source permission | `DiscoverJobsTest` with `RecordingHttpGateway`, `DiscoveryFlowTest` | use case, ui |
 | V7 Score accuracy | `MatchScorerTest` (table in 6.1) | unit |

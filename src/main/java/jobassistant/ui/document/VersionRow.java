@@ -16,7 +16,7 @@ public record VersionRow(DocumentVersion version, String label) {
         Objects.requireNonNull(label, "label");
     }
 
-    static VersionRow of(DocumentVersion version, ZoneId zone) {
+    public static VersionRow of(DocumentVersion version, ZoneId zone) {
         return new VersionRow(version, version.kind().label() + ", version " + version.number() + ", "
                 + TIME.format(version.createdAt().atZone(zone)));
     }

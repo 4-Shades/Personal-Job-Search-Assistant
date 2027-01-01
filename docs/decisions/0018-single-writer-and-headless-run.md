@@ -1,6 +1,6 @@
 # 0018: Single writer and headless run
 
-- **Status:** Revised as the product owner asked, 2026-12-30: the headless run is kept, and the recipe for saving the passphrase is removed
+- **Status:** Accepted by the product owner, 2026-12-30, without the recipe for saving the passphrase
 - **Date:** 2026-12-30
 - **Phase:** 22
 - **Requirements:** SRS-62, SRS-63, SRS-65; V12; assumption A9; SRS 4.3 (is the headless run needed?)

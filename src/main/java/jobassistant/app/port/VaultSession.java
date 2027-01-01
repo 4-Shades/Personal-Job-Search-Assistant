@@ -2,6 +2,7 @@ package jobassistant.app.port;
 
 import java.nio.file.Path;
 import java.util.Optional;
+import jobassistant.domain.application.Approvals;
 
 /** An unlocked vault and its repositories. Closing it locks the vault again. */
 public interface VaultSession extends AutoCloseable {
@@ -28,6 +29,13 @@ public interface VaultSession extends AutoCloseable {
 
     /** Generated resumes and cover letters; {@link #documents} holds imported files. */
     DocumentVersions documentVersions();
+
+    Applications applications();
+
+    /** The user's approvals. Only the approval gate adds to them (SRS-46). */
+    Approvals approvals();
+
+    SubmissionLog submissionLog();
 
     CredentialStore credentials();
 

@@ -142,7 +142,7 @@ class MatchingFlowTest {
         assertThat(column(robot, JobRow::title)).hasSize(2);
 
         Keys.tabTo(robot, stage, "#mainTabs");
-        robot.type(KeyCode.RIGHT, 2);
+        robot.type(KeyCode.RIGHT, 3);
         waitForFxEvents();
         type(robot, "#weightT", "0.35");
         assertThat(text(robot, "#weightsTotal")).isEqualTo("Total: 1.10. The weights must total 1.00.");

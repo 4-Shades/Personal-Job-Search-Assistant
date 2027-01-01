@@ -3,6 +3,8 @@ package jobassistant.ui.main;
 import java.time.Clock;
 import java.util.Objects;
 import java.util.concurrent.Executor;
+import jobassistant.app.application.ApplyManually;
+import jobassistant.app.application.ManageApplications;
 import jobassistant.app.discovery.ManageSources;
 import jobassistant.app.document.ExportDocument;
 import jobassistant.app.document.ManageDocuments;
@@ -24,12 +26,14 @@ import jobassistant.app.setup.CheckOllama;
 import jobassistant.app.setup.ManageOllamaSettings;
 import jobassistant.app.workflow.RunRecorder;
 import jobassistant.app.workflow.Workflows;
+import jobassistant.domain.application.ApprovalGate;
 import jobassistant.domain.workflow.Workflow;
 import jobassistant.domain.workflow.WorkflowRun;
 import jobassistant.infra.document.DocxExporter;
 import jobassistant.ui.Async;
 import jobassistant.ui.AutomationAdapters;
 import jobassistant.ui.DesktopAdapters;
+import jobassistant.ui.application.ApplicationsViewModel;
 import jobassistant.ui.automation.AutomationViewModel;
 import jobassistant.ui.document.DocumentsViewModel;
 import jobassistant.ui.github.GitHubImportViewModel;
@@ -50,7 +54,7 @@ import jobassistant.wiring.WorkflowServices;
 
 /**
  * The main window after unlock (SRS-1): the Ollama status banner (SRS-3), the knowledge base,
- * profile, job and document views, and settings (SRS-2).
+ * profile, job, document and application views, and settings (SRS-2).
  */
 public final class MainViewModel {
 
@@ -66,6 +70,7 @@ public final class MainViewModel {
     private final Executor fx;
     private final JobsViewModel jobs;
     private final DocumentsViewModel documents;
+    private final ApplicationsViewModel applications;
     private final WeightsViewModel weights;
     private final SourcesViewModel sources;
     private final AutomationViewModel automation;
@@ -80,7 +85,7 @@ public final class MainViewModel {
      * @param analysis  the model and the thread for job analysis and drafting
      * @param matching  the embedding model and the thread for evidence matching
      * @param automate  the timer and the thread for workflow runs
-     * @param desktop   the tray, starting at login and email
+     * @param desktop   the tray, starting at login, email and the browser
      */
     public MainViewModel(VaultSession session, CheckOllama checkOllama, DocumentReader documentReader,
             GitHubClient github, Clock clock, DiscoveryAdapters discovery, AnalysisAdapters analysis,
@@ -118,11 +123,17 @@ public final class MainViewModel {
         this.matchingExecutor = matching.executor();
         this.fx = fx;
         this.jobs = new JobsViewModel(new ManageJobs(session.transactions(), session.jobs(), session.duplicates(),
-                session.documentVersions()), services.intake(), workflows::analyze, analysis.executor(), services.scoring(),
+                session.documentVersions(), session.applications()), services.intake(), workflows::analyze, analysis.executor(), services.scoring(),
                 matching.executor(), fx, clock.getZone());
-        this.documents = new DocumentsViewModel(workflows::generate, versions,
-                new ExportDocument(versions, new DocxExporter()), jobs.selected(), analysis.executor(), background, fx,
+        ExportDocument exporter = new ExportDocument(versions, new DocxExporter());
+        this.documents = new DocumentsViewModel(workflows::generate, versions, exporter, jobs.selected(), analysis.executor(), background, fx,
                 clock.getZone());
+        ApprovalGate gate = new ApprovalGate(session.approvals(), clock);
+        this.applications = new ApplicationsViewModel(
+                new ManageApplications(session.transactions(), session.applications(), gate, session.jobs(), versions,
+                        exporter, clock),
+                new ApplyManually(session.transactions(), session.applications(), gate, session.submissionLog(),
+                        desktop.pages(), clock), jobs.selected(), background, fx, clock.getZone());
         this.weights = new WeightsViewModel(new ManageWeights(session.transactions(), session.settings()),
                 this::rescoreJobs);
         this.sources = new SourcesViewModel(new ManageSources(session.transactions(), session.sources()),
@@ -177,6 +188,7 @@ public final class MainViewModel {
         evidence.load();
         profile.load();
         jobs.load();
+        applications.load();
         sources.load();
         weights.load();
         githubSettings.load();
@@ -221,6 +233,10 @@ public final class MainViewModel {
 
     public DocumentsViewModel documents() {
         return documents;
+    }
+
+    public ApplicationsViewModel applications() {
+        return applications;
     }
 
     public WeightsViewModel weights() {

@@ -14,8 +14,9 @@ import jobassistant.domain.application.ApplicationPackage;
 import jobassistant.domain.application.ApprovalGate;
 import jobassistant.domain.application.NotApprovedException;
 import jobassistant.domain.application.PackageId;
-import jobassistant.domain.application.SubmissionAttempt;
 import jobassistant.domain.application.SubmissionAttempt.State;
+import jobassistant.domain.application.SubmissionAttempt;
+import jobassistant.testfixtures.InMemoryApprovals;
 import jobassistant.testfixtures.InMemorySubmissionLog;
 import jobassistant.testfixtures.RecordingSubmissionChannel;
 import jobassistant.testfixtures.UserApprovalFixture;
@@ -32,7 +33,7 @@ import org.junit.jupiter.api.Test;
 class SubmitApplicationTest {
 
     private final Clock clock = Clock.fixed(Instant.parse("2027-01-15T08:00:00Z"), ZoneOffset.UTC);
-    private final ApprovalGate gate = new ApprovalGate(clock);
+    private final ApprovalGate gate = new ApprovalGate(new InMemoryApprovals(), clock);
     private final RecordingSubmissionChannel channel = new RecordingSubmissionChannel();
     private final InMemorySubmissionLog log = new InMemorySubmissionLog();
     private final SubmitApplication submit = new SubmitApplication(gate, channel, log, clock);

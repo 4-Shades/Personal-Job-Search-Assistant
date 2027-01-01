@@ -6,6 +6,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import jobassistant.app.port.Applications;
 import jobassistant.app.port.CredentialStore;
 import jobassistant.app.port.DocumentStore;
 import jobassistant.app.port.DocumentVersions;
@@ -18,6 +19,7 @@ import jobassistant.app.port.PassphraseRejectedException;
 import jobassistant.app.port.ProfileRepository;
 import jobassistant.app.port.SettingsRepository;
 import jobassistant.app.port.SourceRepository;
+import jobassistant.app.port.SubmissionLog;
 import jobassistant.app.port.TargetsRepository;
 import jobassistant.app.port.Transactions;
 import jobassistant.app.port.UpgradeFailedException;
@@ -25,13 +27,14 @@ import jobassistant.app.port.VaultInUseException;
 import jobassistant.app.port.VaultSession;
 import jobassistant.app.port.Vaults;
 import jobassistant.app.port.WorkflowRuns;
+import jobassistant.domain.application.Approvals;
 import jobassistant.domain.match.Weights;
 import jobassistant.domain.workflow.Schedule;
 import jobassistant.domain.workflow.Workflow;
 
 /**
  * Vaults in memory: a passphrase and stored settings, evidence, profile, targets, imported
- * files, credentials, jobs, generated documents, duplicate decisions and job sources per folder.
+ * files, credentials, jobs, generated documents, applications, duplicate decisions and job sources per folder.
  */
 public final class FakeVaults implements Vaults {
 
@@ -158,6 +161,9 @@ public final class FakeVaults implements Vaults {
         final InMemoryJobRepository jobs = new InMemoryJobRepository();
         final InMemoryDuplicateReviews duplicates = new InMemoryDuplicateReviews();
         final InMemoryDocumentVersions documentVersions = new InMemoryDocumentVersions();
+        final InMemoryApplications applications = new InMemoryApplications();
+        final InMemoryApprovals approvals = new InMemoryApprovals();
+        final InMemorySubmissionLog submissionLog = new InMemorySubmissionLog();
         final InMemorySourceRepository sources = new InMemorySourceRepository();
         final InMemoryWorkflowRuns workflowRuns = new InMemoryWorkflowRuns();
     }
@@ -197,6 +203,21 @@ public final class FakeVaults implements Vaults {
         @Override
         public DocumentVersions documentVersions() {
             return stores.documentVersions;
+        }
+
+        @Override
+        public Applications applications() {
+            return stores.applications;
+        }
+
+        @Override
+        public Approvals approvals() {
+            return stores.approvals;
+        }
+
+        @Override
+        public SubmissionLog submissionLog() {
+            return stores.submissionLog;
         }
 
         @Override

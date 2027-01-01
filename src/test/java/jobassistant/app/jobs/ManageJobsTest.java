@@ -1,6 +1,7 @@
 package jobassistant.app.jobs;
 
 import static jobassistant.testfixtures.JobBuilder.aJob;
+import static jobassistant.testfixtures.PackageBuilder.aPackage;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -9,6 +10,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
+import jobassistant.domain.application.Application;
+import jobassistant.domain.application.ApplicationPackage;
 import jobassistant.domain.document.DocumentBody;
 import jobassistant.domain.document.DocumentKind;
 import jobassistant.domain.document.DocumentVersion;
@@ -19,6 +22,7 @@ import jobassistant.domain.job.JobId;
 import jobassistant.domain.job.MergedIdentity;
 import jobassistant.domain.job.WorkArrangement;
 import jobassistant.testfixtures.ImmediateTransactions;
+import jobassistant.testfixtures.InMemoryApplications;
 import jobassistant.testfixtures.InMemoryDocumentVersions;
 import jobassistant.testfixtures.InMemoryDuplicateReviews;
 import jobassistant.testfixtures.InMemoryJobRepository;
@@ -38,7 +42,9 @@ class ManageJobsTest {
     private final InMemoryJobRepository store = new InMemoryJobRepository();
     private final InMemoryDuplicateReviews reviews = new InMemoryDuplicateReviews();
     private final InMemoryDocumentVersions documents = new InMemoryDocumentVersions();
-    private final ManageJobs manage = new ManageJobs(new ImmediateTransactions(), store, reviews, documents);
+    private final InMemoryApplications applications = new InMemoryApplications();
+    private final ManageJobs manage = new ManageJobs(new ImmediateTransactions(), store, reviews, documents,
+            applications);
 
     private final Job first = aJob().title("Java Developer").company("Acme Corp").location("Manila")
             .url("https://a.example/1").discoveredAt(Instant.parse("2026-12-20T08:00:00Z")).build();
@@ -94,6 +100,21 @@ class ManageJobsTest {
 
         assertThat(documents.findByJob(first.id())).hasSize(1);
         assertThat(documents.findByJob(second.id())).isEmpty();
+    }
+
+    @Test
+    @Tag("SRS-47")
+    @DisplayName("the merged job's application goes to the kept job, and needs approval again")
+    void mergeKeepsApplications() {
+        ApplicationPackage content = aPackage().job(second.id()).build();
+        applications.save(new Application(content, Instant.EPOCH, Optional.empty()));
+
+        manage.merge(second.id(), first.id(), UserEditFixture.token());
+
+        assertThat(applications.findAll()).singleElement().satisfies(moved -> {
+            assertThat(moved.content().job()).isEqualTo(first.id());
+            assertThat(moved.content().hash()).isNotEqualTo(content.hash());
+        });
     }
 
     @Test

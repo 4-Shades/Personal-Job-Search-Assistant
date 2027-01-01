@@ -9,6 +9,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.lang.ArchRule;
+import jobassistant.app.application.ApplyManually;
 import jobassistant.app.application.SubmitApplication;
 import jobassistant.app.port.SubmissionChannel;
 import jobassistant.architecture.violations.ImporterThatForgesUserEdits;
@@ -16,6 +17,9 @@ import jobassistant.architecture.violations.RepositoryOutsidePersistence;
 import jobassistant.architecture.violations.SchedulerThatForgesApprovals;
 import jobassistant.domain.UserApproval;
 import jobassistant.domain.UserEdit;
+import jobassistant.domain.application.Approval;
+import jobassistant.domain.application.ApprovalGate;
+import jobassistant.domain.application.Approvals;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -58,6 +62,18 @@ class ArchitectureTest {
             .that().doNotHaveFullyQualifiedName(SubmitApplication.class.getName())
             .should().accessTargetWhere(Targets.SUBMIT)
             .because("only SubmitApplication checks the approval before sending (SRS-46)");
+
+    /** SRS-46: an approval cannot be stored without the token the gate asks for. */
+    static final ArchRule ONLY_THE_GATE_STORES_APPROVALS = noClasses()
+            .that().doNotHaveFullyQualifiedName(ApprovalGate.class.getName())
+            .should().accessTargetWhere(Targets.SAVE_APPROVAL)
+            .because("only the approval gate asks for the user's token (SRS-46)");
+
+    /** SRS-46, V4: workflows, the scheduler and the headless run have nothing to do with applications. */
+    static final ArchRule ONLY_THE_INTERFACE_HANDLES_APPLICATIONS = classes()
+            .that().resideInAPackage("jobassistant.app.application..")
+            .should().onlyHaveDependentClassesThat().resideInAnyPackage("jobassistant.app.application..", UI)
+            .because("nothing that runs on its own may prepare, approve or send an application (SRS-46)");
 
     /** domain/package-info.java: the domain depends on nothing outside the JDK. */
     static final ArchRule DOMAIN_IS_PURE = classes()
@@ -143,6 +159,8 @@ class ArchitectureTest {
             ONLY_UI_CREATES_APPROVALS.check(production);
             NO_STORED_APPROVAL_TOKENS.check(production);
             ONLY_THE_USE_CASE_SUBMITS.check(production);
+            ONLY_THE_GATE_STORES_APPROVALS.check(production);
+            ONLY_THE_INTERFACE_HANDLES_APPLICATIONS.check(production);
         }
 
         @Test
@@ -219,10 +237,10 @@ class ArchitectureTest {
         }
 
         @Test
-        @DisplayName("a scheduler that approves, keeps the token or sends past the gate is caught")
+        @DisplayName("a scheduler that approves, keeps the token or goes past the gate is caught")
         void forgedApprovalIsCaught() {
             JavaClasses scheduler = new ClassFileImporter().importClasses(SchedulerThatForgesApprovals.class,
-                    UserApproval.class, SubmissionChannel.class);
+                    UserApproval.class, SubmissionChannel.class, Approvals.class, Approval.class, ApplyManually.class);
 
             assertThat(ONLY_UI_CREATES_APPROVALS.evaluate(scheduler).getFailureReport().getDetails())
                     .anyMatch(line -> line.contains("SchedulerThatForgesApprovals.forge()"))
@@ -230,6 +248,12 @@ class ArchitectureTest {
             assertThat(NO_STORED_APPROVAL_TOKENS.evaluate(scheduler).hasViolation()).isTrue();
             assertThat(ONLY_THE_USE_CASE_SUBMITS.evaluate(scheduler).getFailureReport().getDetails())
                     .anyMatch(line -> line.contains("sendPastTheGate"));
+            assertThat(ONLY_THE_GATE_STORES_APPROVALS.evaluate(scheduler).getFailureReport().getDetails())
+                    .anyMatch(line -> line.contains("storePastTheGate"));
+            assertThat(ONLY_PERSISTENCE_RESTORES.evaluate(scheduler).getFailureReport().getDetails())
+                    .anyMatch(line -> line.contains("storePastTheGate"));
+            assertThat(ONLY_THE_INTERFACE_HANDLES_APPLICATIONS.evaluate(scheduler).getFailureReport().getDetails())
+                    .anyMatch(line -> line.contains("useTheUseCase"));
         }
 
         @Test
